@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-en="Library: StardestLive">Biblioteca: StardestLive</title>
+<meta name="description" content="Wallpapers en video para StardestLive. Descárgalos o sube los tuyos en MP4 o MKV." data-en-content="Video wallpapers for StardestLive. Download them or upload your own in MP4 or MKV.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="biblioteca.css">
+<script src="idioma.js" defer></script>
+<script src="biblioteca.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#contenido" data-en="Skip to content">Ir al contenido</a>
+
+<header class="toolbar glass">
+  <a class="brand" href="index.html"><img src="img/icono.png" alt="" width="32" height="32"><span>StardestLive</span></a>
+  <nav aria-label="Secciones" data-en-aria-label="Sections">
+    <a href="biblioteca.html" aria-current="page" data-en="Library">Biblioteca</a>
+  </nav>
+  <button class="icon-button" id="language" type="button" aria-label="Switch to English" data-en-aria-label="Cambiar a español" lang="en"><span data-en="ES">EN</span></button>
+  <button class="btn btn--tinted btn--small" id="sign-in" type="button" data-en="Sign in" hidden>Entrar</button>
+  <button class="icon-button" id="account" type="button" aria-label="Tu cuenta" data-en-aria-label="Your account" hidden><img id="account-photo" alt="" width="36" height="36"></button>
+</header>
+
+<main id="contenido" class="library">
+  <div class="library-head">
+    <div>
+      <h1 data-en="Library">Biblioteca</h1>
+      <p data-en="Download a wallpaper and drag it onto the StardestLive window.">Descarga un wallpaper y arrástralo a la ventana de StardestLive.</p>
+    </div>
+    <button class="btn btn--prominent" id="upload-open" type="button" data-en="Upload wallpaper" hidden>Subir wallpaper</button>
+  </div>
+  <div class="filters" id="filters" hidden>
+    <input class="field" id="search" type="search" maxlength="80" placeholder="Buscar por nombre o usuario" data-en-placeholder="Search by name or user" aria-label="Buscar por nombre o usuario" data-en-aria-label="Search by name or user">
+    <div class="segmented" id="scope" role="group" aria-label="Mostrar" data-en-aria-label="Show" hidden>
+      <button type="button" data-scope="" aria-pressed="true" data-en="All">Todos</button>
+      <button type="button" data-scope="mios" aria-pressed="false" data-en="Mine">Míos</button>
+      <button type="button" data-scope="denunciados" aria-pressed="false" data-en="Reported" hidden>Denunciados</button>
+    </div>
+  </div>
+  <ul class="grid" id="grid"></ul>
+  <p class="empty" id="empty" role="status"></p>
+  <button class="btn btn--tinted more" id="more" type="button" data-en="Show more" hidden>Ver más</button>
+</main>
+
+<footer>StardestLive 2.2.0</footer>
+
+<dialog id="auth" aria-labelledby="auth-title">
+  <form id="auth-form" novalidate>
+    <header><h2 id="auth-title"></h2><button class="close" type="button" data-close aria-label="Cerrar" data-en-aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
+    <div class="segmented" role="group" aria-label="Cuenta" data-en-aria-label="Account">
+      <button type="button" data-mode="entrar" aria-pressed="true" data-en="Sign in">Entrar</button>
+      <button type="button" data-mode="registro" aria-pressed="false" data-en="Create account">Crear cuenta</button>
+    </div>
+    <div class="photo-row" data-only="registro">
+      <img id="photo-preview" alt="" width="72" height="72" hidden>
+      <label class="btn btn--tinted file-button"><span id="photo-label"></span><input type="file" id="photo" accept="image/*"></label>
+    </div>
+    <label><span data-en="Email">Correo</span><input class="field" name="correo" type="email" autocomplete="email" maxlength="254" required></label>
+    <label data-only="registro"><span data-en="Username">Usuario</span><input class="field" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" aria-describedby="user-hint"><small id="user-hint" data-en="3 to 24 letters or numbers. Everyone can see it.">De 3 a 24 letras o números. Lo ve todo el mundo.</small></label>
+    <label><span data-en="Password">Contraseña</span><input class="field" name="clave" type="password" maxlength="200" required aria-describedby="pass-hint"><small id="pass-hint" data-only="registro" data-en="At least 8 characters. Keep it safe, because it can't be recovered yet.">Al menos 8 caracteres. Guárdala bien, porque aún no se puede recuperar.</small></label>
+    <p class="error" role="alert"></p>
+    <button class="btn btn--prominent" type="submit"></button>
+  </form>
+</dialog>
+
+<dialog id="upload" aria-labelledby="upload-title">
+  <form id="upload-form" novalidate>
+    <header><h2 id="upload-title" data-en="Upload wallpaper">Subir wallpaper</h2><button class="close" type="button" data-close aria-label="Cerrar" data-en-aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
+    <label class="drop" id="drop"><span id="file-label"></span><small id="file-hint"></small><input type="file" id="video-file" accept=".mp4,.mkv,video/mp4,video/x-matroska"></label>
+    <label><span data-en="Name">Nombre</span><input class="field" name="nombre" maxlength="80" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" name="derechos"><span data-en="I made this video or have permission to share it.">Este video es mío o tengo permiso para compartirlo.</span></label>
+    <progress id="progress" max="1" value="0" aria-label="Progreso de la subida" data-en-aria-label="Upload progress" hidden></progress>
+    <p class="error" role="alert"></p>
+    <button class="btn btn--prominent" type="submit" data-en="Publish">Publicar</button>
+  </form>
+</dialog>
+
+<dialog id="detail" class="wide" aria-labelledby="detail-title">
+  <div class="player"><video id="detail-video" controls muted loop playsinline></video><p id="detail-note" hidden></p></div>
+  <header><h2 id="detail-title"></h2><button class="close" type="button" data-close aria-label="Cerrar" data-en-aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
+  <p class="author"><img id="detail-photo" alt="" width="28" height="28"><span id="detail-meta"></span></p>
+  <p id="detail-reports" hidden></p>
+  <p class="error" role="alert"></p>
+  <div class="actions">
+    <a class="btn btn--prominent" id="detail-download" download data-en="Download">Descargar</a>
+    <button class="btn btn--tinted" id="detail-report" type="button" data-en="Report">Denunciar</button>
+    <button class="btn btn--tinted" id="detail-dismiss" type="button" data-en="Dismiss reports" hidden>Descartar denuncias</button>
+    <button class="btn btn--tinted danger" id="detail-delete" type="button" data-en="Delete" hidden>Borrar</button>
+  </div>
+</dialog>
+
+<dialog id="report" aria-labelledby="report-title">
+  <form id="report-form">
+    <header><h2 id="report-title" data-en="Report wallpaper">Denunciar wallpaper</h2><button class="close" type="button" data-close aria-label="Cerrar" data-en-aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
+    <fieldset>
+      <legend data-en="What's wrong with it?">¿Qué problema tiene?</legend>
+      <label class="check"><input type="radio" name="motivo" value="derechos" checked><span data-en="It uses someone else's work">Usa el trabajo de otra persona</span></label>
+      <label class="check"><input type="radio" name="motivo" value="sexual"><span data-en="Sexual content">Contenido sexual</span></label>
+      <label class="check"><input type="radio" name="motivo" value="violencia"><span data-en="Violence or hate">Violencia u odio</span></label>
+      <label class="check"><input type="radio" name="motivo" value="otro"><span data-en="Something else">Otro problema</span></label>
+    </fieldset>
+    <p class="error" role="alert"></p>
+    <button class="btn btn--prominent" type="submit" data-en="Send report">Enviar denuncia</button>
+  </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title" data-en="Delete this wallpaper?">¿Borrar este wallpaper?</h2>
+  <p data-en="It's removed from the library and can't be recovered.">Se quita de la biblioteca y no se puede recuperar.</p>
+  <p class="error" role="alert"></p>
+  <div class="actions">
+    <button class="btn btn--tinted" type="button" data-close data-en="Cancel">Cancelar</button>
+    <button class="btn btn--tinted danger" id="confirm-delete" type="button" data-en="Delete">Borrar</button>
+  </div>
+</dialog>
+
+<dialog id="profile" aria-labelledby="profile-name">
+  <form id="profile-form" novalidate>
+    <header><h2 id="profile-name"></h2><button class="close" type="button" data-close aria-label="Cerrar" data-en-aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
+    <p id="profile-email"></p>
+    <button class="btn btn--tinted" id="sign-out" type="button" data-en="Sign out">Cerrar sesión</button>
+    <details>
+      <summary data-en="Delete account">Borrar la cuenta</summary>
+      <p data-en="Your account and every wallpaper you've uploaded are deleted. This can't be undone.">Se borran tu cuenta y todos los wallpapers que has subido. No se puede deshacer.</p>
+      <label><span data-en="Password">Contraseña</span><input class="field" name="clave" type="password" autocomplete="current-password" maxlength="200"></label>
+      <button class="btn btn--tinted danger" type="submit" data-en="Delete account">Borrar la cuenta</button>
+    </details>
+    <p class="error" role="alert"></p>
+  </form>
+</dialog>
+</body>
+</html>

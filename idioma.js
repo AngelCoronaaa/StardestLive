@@ -1,0 +1,37 @@
+// Español en el HTML; el inglés va al lado, en data-en (texto) y data-en-<atributo>.
+const Idioma = (() => {
+  const guardado = () => { try { return localStorage.getItem("idioma"); } catch { return null; } };
+  const pedido = [new URLSearchParams(location.search).get("lang"), guardado(), navigator.language?.slice(0, 2)].find(Boolean);
+  let actual = pedido === "es" ? "es" : "en";
+  const ATRIBUTOS = ["aria-label", "title", "placeholder", "content"];
+  const originales = new Map();
+
+  function aplicar(raiz = document) {
+    document.documentElement.lang = actual;
+    for (const el of raiz.querySelectorAll("[data-en]")) {
+      if (!originales.has(el)) originales.set(el, el.textContent);
+      el.textContent = actual === "en" ? el.dataset.en : originales.get(el);
+    }
+    for (const nombre of ATRIBUTOS) for (const el of raiz.querySelectorAll(`[data-en-${nombre}]`)) {
+      const clave = `data-es-${nombre}`;
+      if (!el.hasAttribute(clave)) el.setAttribute(clave, el.getAttribute(nombre));
+      el.setAttribute(nombre, el.getAttribute(`data-${actual}-${nombre}`));
+    }
+  }
+
+  function cambiar(nuevo) {
+    actual = nuevo;
+    try { localStorage.setItem("idioma", nuevo); } catch { /* navegación privada */ }
+    const url = new URL(location.href);
+    if (url.searchParams.has("lang")) { url.searchParams.delete("lang"); history.replaceState(null, "", url); }
+    aplicar();
+    dispatchEvent(new Event("idioma"));
+  }
+
+  aplicar();
+  const boton = document.querySelector("#language");
+  boton.addEventListener("click", () => cambiar(actual === "es" ? "en" : "es"));
+  return { get actual() { return actual; } };
+})();
+/** Texto en el idioma actual. */
+const L = (es, en) => (Idioma.actual === "en" ? en : es);

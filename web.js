@@ -11,7 +11,7 @@ const pauseButton = $("#pause");
 let heroVisible = true;
 
 function syncPlayback() {
-  const label = Escenas.paused ? "Reanudar los fondos" : "Pausar los fondos";
+  const label = Escenas.paused ? L("Reanudar los fondos", "Resume wallpapers") : L("Pausar los fondos", "Pause wallpapers");
   pauseButton.toggleAttribute("data-paused", Escenas.paused);
   pauseButton.setAttribute("aria-label", label);
   pauseButton.title = label;
@@ -30,8 +30,19 @@ const cells = $$(".cell");
 const ownCell = $("#own-video");
 const ownName = ownCell.querySelector(".cell-name");
 const note = $("#shelf-note");
-const defaultNote = note.textContent;
-let videoURL;
+const NOTES = {
+  scenes: ["Las escenas son de esta web. En la app añades tus propios videos.", "These scenes belong to this website. In the app you add your own videos."],
+  own: ["El video se queda en tu navegador. No se sube a ningún sitio.", "The video stays in your browser. It isn't uploaded anywhere."],
+  unsupported: ["Tu navegador no puede reproducir este archivo. Prueba con un MP4.", "Your browser can't play this file. Try an MP4."],
+};
+let noteName = "scenes";
+let videoURL, videoName;
+
+function showNote(name = noteName) {
+  noteName = name;
+  note.textContent = L(...NOTES[name]);
+  ownName.textContent = videoName ?? L("Elegir video…", "Choose video…");
+}
 
 function select(cell) {
   cells.forEach((c) => c.setAttribute("aria-pressed", c === cell));
@@ -43,8 +54,7 @@ function closeVideo() {
   video.removeAttribute("src");
   video.load();
   if (videoURL) URL.revokeObjectURL(videoURL);
-  videoURL = null;
-  ownName.textContent = "Elegir video…";
+  videoURL = videoName = null;
   hero.setPlaying(true);
 }
 
@@ -52,7 +62,7 @@ function showScene(cell) {
   closeVideo();
   hero.show(cell.dataset.scene);
   select(cell);
-  note.textContent = defaultNote;
+  showNote("scenes");
 }
 
 let attempt = 0;
@@ -71,7 +81,7 @@ async function openVideo(file) {
   probe.removeAttribute("src");
   if (!ok || current !== attempt) {
     URL.revokeObjectURL(url);
-    if (current === attempt) note.textContent = "Tu navegador no puede reproducir este archivo. Prueba con un MP4.";
+    if (current === attempt) showNote("unsupported");
     return;
   }
   closeVideo();
@@ -79,9 +89,9 @@ async function openVideo(file) {
   video.src = url;
   video.hidden = false;
   hero.setPlaying(false);
-  ownName.textContent = file.name;
+  videoName = file.name;
   select(ownCell);
-  note.textContent = "El video se queda en tu navegador. No se sube a ningún sitio.";
+  showNote("own");
   syncPlayback();
 }
 
@@ -139,7 +149,7 @@ function drawPlace() {
   const dx = place.x * free.x * frame.clientWidth, dy = -place.y * free.y * frame.clientHeight;
   movable.style.transform = `translate(${dx}px, ${dy}px) scale(${place.zoom})`;
   zoom.value = place.zoom;
-  const percent = `${Math.round(place.zoom * 100)} %`;
+  const percent = `${Math.round(place.zoom * 100)}${L(" %", "%")}`;
   $("#zoom-value").textContent = percent;
   zoom.setAttribute("aria-valuetext", percent);
   $("#reset").disabled = !place.x && !place.y && place.zoom === 1;
@@ -207,8 +217,18 @@ $$("[data-lock]").forEach((button) => button.addEventListener("click", () => {
 }));
 function tellTime() {
   const now = new Date();
-  $("#date").textContent = now.toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
-  $("#time").textContent = now.toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" });
+  $("#date").textContent = now.toLocaleDateString(Idioma.actual, { weekday: "long", day: "numeric", month: "long" });
+  $("#time").textContent = now.toLocaleTimeString(Idioma.actual, { hour: "numeric", minute: "2-digit" });
 }
 tellTime();
 setInterval(tellTime, 10_000);
+
+// --- Idioma ---
+function translate() {
+  syncPlayback();
+  showNote();
+  drawPlace();
+  tellTime();
+}
+translate();
+addEventListener("idioma", translate);

@@ -1,0 +1,450 @@
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+
+const ERRORES = {
+  correo: ["Escribe un correo válido, como nombre@ejemplo.com.", "Enter a valid email, like name@example.com."],
+  usuario: ["El usuario debe tener de 3 a 24 letras, números, puntos o guiones.", "Usernames need 3 to 24 letters, numbers, dots or hyphens."],
+  clave: ["La contraseña debe tener al menos 8 caracteres.", "The password needs at least 8 characters."],
+  foto: ["Elige una foto de perfil en JPEG, PNG o WebP.", "Choose a profile photo in JPEG, PNG or WebP."],
+  correo_en_uso: ["Ya hay una cuenta con ese correo. Entra con ella.", "There's already an account with that email. Sign in instead."],
+  usuario_en_uso: ["Ese usuario ya existe. Elige otro.", "That username is taken. Choose another."],
+  credenciales: ["El correo o la contraseña no coinciden.", "The email or password doesn't match."],
+  clave_mal: ["La contraseña no coincide.", "The password doesn't match."],
+  sin_sesion: ["Tu sesión ha caducado. Entra de nuevo.", "Your session has expired. Sign in again."],
+  permiso: ["No tienes permiso para hacer esto.", "You don't have permission to do this."],
+  demasiados_intentos: ["Demasiados intentos. Espera unos minutos.", "Too many attempts. Wait a few minutes."],
+  nombre: ["Escribe un nombre para el wallpaper.", "Enter a name for the wallpaper."],
+  archivo: ["Elige un archivo MP4 o MKV.", "Choose an MP4 or MKV file."],
+  formato: ["Este archivo no es un MP4 ni un MKV.", "This file isn't an MP4 or MKV."],
+  archivo_grande: ["El archivo es demasiado grande.", "The file is too large."],
+  derechos: ["Confirma que puedes compartir este video.", "Confirm that you can share this video."],
+  subida_en_curso: ["Ya tienes una subida en marcha. Espera a que termine.", "You already have an upload in progress. Wait for it to finish."],
+  sin_espacio_usuario: ["No te queda espacio. Borra algún wallpaper tuyo.", "You're out of space. Delete one of your wallpapers."],
+  sin_espacio: ["La biblioteca está llena y no admite más videos por ahora.", "The library is full and can't take more videos for now."],
+  no_existe: ["Este wallpaper ya no está en la biblioteca.", "This wallpaper is no longer in the library."],
+  red: ["No hay conexión con la biblioteca. Inténtalo de nuevo.", "Can't reach the library. Try again."],
+};
+const mensaje = (codigo) => L(...(ERRORES[codigo] ?? ["Algo falló en el servidor. Inténtalo de nuevo.", "Something failed on the server. Try again."]));
+const mostrarError = (raiz, codigo) => { raiz.querySelector(".error").textContent = codigo ? mensaje(codigo) : ""; };
+
+async function pedir(metodo, ruta, datos) {
+  let respuesta;
+  try {
+    respuesta = await fetch(`api/${ruta}`, {
+      method: metodo,
+      body: datos === undefined || datos instanceof Blob ? datos : JSON.stringify(datos),
+    });
+  } catch { throw new Error("red"); }
+  const cuerpo = await respuesta.json().catch(() => null);
+  if (!cuerpo) throw new Error("red");
+  if (!respuesta.ok) {
+    if (cuerpo.error === "sin_sesion" && yo) { yo = null; pintarCuenta(); }
+    throw new Error(cuerpo.error);
+  }
+  return cuerpo;
+}
+
+let yo = null, maximo = 0;
+const tamano = (bytes) => {
+  const mb = Math.max(bytes / 1024 ** 2, 0.1);
+  return `${mb.toLocaleString(Idioma.actual, { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
+};
+const foto = (id) => `archivos/fotos/${id}`;
+
+// --- Lista ---
+const lista = { videos: [], pagina: 0, hayMas: false, filtro: "", estado: "cargando" };
+let peticion = 0;
+
+async function cargar(mas = false) {
+  const esta = ++peticion;
+  const pagina = mas ? lista.pagina + 1 : 0;
+  try {
+    const datos = await pedir("GET", `videos?${new URLSearchParams({ pagina, filtro: lista.filtro, buscar: $("#search").value.trim() })}`);
+    if (esta !== peticion) return;
+    const vistos = new Set(mas ? lista.videos.map((v) => v.id) : []);
+    Object.assign(lista, {
+      videos: [...(mas ? lista.videos : []), ...datos.videos.filter((v) => !vistos.has(v.id))],
+      pagina, hayMas: datos.hayMas, estado: "listo",
+    });
+  } catch (error) {
+    if (esta !== peticion) return;
+    if (error.message === "sin_sesion" || error.message === "permiso") return elegirFiltro("");
+    if (!mas) Object.assign(lista, { videos: [], hayMas: false });
+    lista.estado = "error";
+  }
+  pintarLista();
+}
+
+function tarjeta(video) {
+  const li = document.createElement("li"), boton = document.createElement("button");
+  const cartel = document.createElement("span"), nombre = document.createElement("strong"), autor = document.createElement("small");
+  boton.className = "card";
+  boton.type = "button";
+  cartel.className = "poster";
+  if (video.miniatura) {
+    const imagen = new Image();
+    imagen.loading = "lazy";
+    imagen.alt = "";
+    imagen.src = `archivos/miniaturas/${video.id}`;
+    cartel.append(imagen);
+  } else cartel.textContent = video.formato.toUpperCase();
+  nombre.textContent = video.nombre;
+  autor.textContent = video.autor;
+  boton.append(cartel, nombre, autor);
+  boton.addEventListener("click", () => abrirDetalle(video));
+  li.append(boton);
+  return li;
+}
+
+function pintarLista() {
+  $("#grid").replaceChildren(...lista.videos.map(tarjeta));
+  $("#more").hidden = !lista.hayMas;
+  let texto = "";
+  if (lista.estado === "error") texto = mensaje("red");
+  else if (lista.estado === "listo" && !lista.videos.length) {
+    if ($("#search").value.trim()) texto = L("Ningún wallpaper coincide con la búsqueda.", "No wallpapers match your search.");
+    else if (lista.filtro === "mios") texto = L("Aún no has subido ningún wallpaper.", "You haven't uploaded any wallpapers yet.");
+    else if (lista.filtro === "denunciados") texto = L("No hay wallpapers denunciados.", "There are no reported wallpapers.");
+    else texto = L("Aún no hay wallpapers. Sube el primero.", "There are no wallpapers yet. Upload the first one.");
+  }
+  $("#empty").textContent = texto;
+}
+
+function elegirFiltro(filtro) {
+  lista.filtro = filtro;
+  $$("[data-scope]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.scope === filtro));
+  return cargar();
+}
+$$("[data-scope]").forEach((b) => b.addEventListener("click", () => elegirFiltro(b.dataset.scope)));
+$("#more").addEventListener("click", () => cargar(true));
+let espera;
+$("#search").addEventListener("input", () => {
+  clearTimeout(espera);
+  espera = setTimeout(cargar, 250);
+});
+
+// --- Ventanas ---
+$$("dialog").forEach((dialogo) => {
+  dialogo.addEventListener("click", (event) => { if (event.target.closest("[data-close]")) dialogo.close(); });
+});
+
+// --- Cuenta ---
+function pintarCuenta() {
+  $("#sign-in").hidden = Boolean(yo);
+  $("#account").hidden = $("#scope").hidden = !yo;
+  $("[data-scope=denunciados]").hidden = !yo?.admin;
+  if (yo) $("#account-photo").src = foto(yo.id);
+}
+
+let modo = "entrar", trasEntrar = null, fotoNueva = "";
+const cuenta = $("#auth-form");
+
+function cambiarModo(nuevo) {
+  modo = nuevo;
+  const registro = modo === "registro";
+  $$("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === modo));
+  cuenta.querySelectorAll("[data-only]").forEach((el) => { el.hidden = !registro; });
+  $("#auth-title").textContent = cuenta.querySelector("[type=submit]").textContent =
+    registro ? L("Crear cuenta", "Create account") : L("Entrar", "Sign in");
+  $("#photo-label").textContent = fotoNueva ? L("Cambiar foto", "Change photo") : L("Elegir foto de perfil", "Choose profile photo");
+  cuenta.clave.autocomplete = registro ? "new-password" : "current-password";
+}
+$$("[data-mode]").forEach((b) => b.addEventListener("click", () => { mostrarError(cuenta); cambiarModo(b.dataset.mode); }));
+
+function pedirCuenta(despues = null) {
+  trasEntrar = despues;
+  mostrarError(cuenta);
+  cambiarModo("entrar");
+  $("#auth").showModal();
+  cuenta.correo.focus();
+}
+$("#sign-in").addEventListener("click", () => pedirCuenta());
+
+// La foto se recorta y se reduce aquí; así tampoco viajan sus datos de ubicación.
+$("#photo").addEventListener("change", async (event) => {
+  const [archivo] = event.target.files;
+  if (!archivo) return;
+  try {
+    const imagen = await createImageBitmap(archivo);
+    const lado = Math.min(imagen.width, imagen.height), lienzo = document.createElement("canvas");
+    lienzo.width = lienzo.height = 256;
+    const pincel = lienzo.getContext("2d");
+    pincel.fillStyle = "#ffffff";
+    pincel.fillRect(0, 0, 256, 256);
+    pincel.drawImage(imagen, (imagen.width - lado) / 2, (imagen.height - lado) / 2, lado, lado, 0, 0, 256, 256);
+    const url = lienzo.toDataURL("image/jpeg", 0.88);
+    fotoNueva = url.split(",")[1];
+    $("#photo-preview").src = url;
+    $("#photo-preview").hidden = false;
+    mostrarError(cuenta);
+  } catch { mostrarError(cuenta, "foto"); }
+  event.target.value = "";
+  cambiarModo(modo);
+});
+
+cuenta.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const boton = cuenta.querySelector("[type=submit]");
+  const correo = cuenta.correo.value.trim(), usuario = cuenta.usuario.value.trim(), clave = cuenta.clave.value;
+  const fallo = (codigo, campo) => {
+    mostrarError(cuenta, codigo);
+    for (const el of [cuenta.correo, cuenta.usuario, cuenta.clave]) el.setAttribute("aria-invalid", el === campo);
+    campo?.focus();
+  };
+  fallo();
+  if (!cuenta.correo.checkValidity()) return fallo("correo", cuenta.correo);
+  if (modo === "registro") {
+    if (!fotoNueva) return fallo("foto");
+    if (usuario.length < 3) return fallo("usuario", cuenta.usuario);
+    if (clave.length < 8) return fallo("clave", cuenta.clave);
+  }
+  boton.disabled = true;
+  try {
+    yo = await pedir("POST", modo, modo === "registro" ? { correo, usuario, clave, foto: fotoNueva } : { correo, clave });
+    cuenta.reset();
+    fotoNueva = "";
+    $("#photo-preview").hidden = true;
+    $("#auth").close();
+    pintarCuenta();
+    cargar();
+    trasEntrar?.();
+  } catch (error) {
+    const campo = { correo: "correo", correo_en_uso: "correo", usuario: "usuario", usuario_en_uso: "usuario", clave: "clave", credenciales: "clave" }[error.message];
+    fallo(error.message, campo && cuenta[campo]);
+  } finally { boton.disabled = false; }
+});
+
+const perfil = $("#profile-form");
+$("#account").addEventListener("click", () => {
+  $("#profile-name").textContent = yo.usuario;
+  $("#profile-email").textContent = yo.correo;
+  perfil.reset();
+  perfil.querySelector("details").open = false;
+  mostrarError(perfil);
+  $("#profile").showModal();
+});
+function cerrarSesion() {
+  yo = null;
+  $("#profile").close();
+  pintarCuenta();
+  elegirFiltro("");
+}
+$("#sign-out").addEventListener("click", async () => {
+  try { await pedir("POST", "salir"); cerrarSesion(); } catch (error) { mostrarError(perfil, error.message); }
+});
+perfil.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try { await pedir("DELETE", "cuenta", { clave: perfil.clave.value }); cerrarSesion(); } catch (error) { mostrarError(perfil, error.message); }
+});
+
+// --- Subir ---
+const subida = $("#upload-form");
+let archivo = null, envio = null, nombrePuesto = "";
+
+function pintarArchivo() {
+  $("#file-label").textContent = archivo ? archivo.name : L("Elige o arrastra un video", "Choose or drop a video");
+  $("#file-hint").textContent = archivo ? tamano(archivo.size) : L(`MP4 o MKV, hasta ${tamano(maximo)}`, `MP4 or MKV, up to ${tamano(maximo)}`);
+}
+async function elegirArchivo(nuevo) {
+  if (!nuevo || envio) return;
+  archivo = null;
+  let fallo = "";
+  const inicio = new Uint8Array(await nuevo.slice(0, 64).arrayBuffer());
+  const letras = String.fromCharCode(...inicio);
+  if (!/\.(mp4|mkv)$/i.test(nuevo.name) || !(letras.startsWith("\x1a\x45\xdf\xa3") && letras.includes("matroska") || letras.slice(4, 8) === "ftyp" && letras.slice(8, 12) !== "qt  ")) fallo = "formato";
+  else if (nuevo.size > maximo) fallo = "archivo_grande";
+  else archivo = nuevo;
+  mostrarError(subida, fallo);
+  if (archivo && (!subida.nombre.value || subida.nombre.value === nombrePuesto)) {
+    subida.nombre.value = nombrePuesto = archivo.name.replace(/\.\w+$/, "").replace(/[_]+/g, " ").slice(0, 80);
+  }
+  pintarArchivo();
+}
+$("#video-file").addEventListener("change", (event) => { elegirArchivo(event.target.files[0]); event.target.value = ""; });
+const zona = $("#drop");
+for (const tipo of ["dragenter", "dragover"]) zona.addEventListener(tipo, (e) => { e.preventDefault(); zona.classList.add("over"); });
+for (const tipo of ["dragleave", "drop"]) zona.addEventListener(tipo, () => zona.classList.remove("over"));
+zona.addEventListener("drop", (e) => { e.preventDefault(); elegirArchivo(e.dataTransfer.files[0]); });
+
+function abrirSubida() {
+  subida.reset();
+  archivo = null;
+  mostrarError(subida);
+  pintarArchivo();
+  $("#upload").showModal();
+}
+$("#upload-open").addEventListener("click", () => (yo ? abrirSubida() : pedirCuenta(abrirSubida)));
+$("#upload").addEventListener("close", () => envio?.abort());
+
+/** Un fotograma del video, o null si el navegador no puede reproducirlo (pasa con muchos MKV). */
+async function miniatura(origen) {
+  const video = document.createElement("video"), url = URL.createObjectURL(origen);
+  const evento = (nombre) => new Promise((bien, mal) => {
+    video.addEventListener(nombre, bien, { once: true });
+    video.addEventListener("error", mal, { once: true });
+    setTimeout(mal, 8000);
+  });
+  try {
+    video.muted = true;
+    video.preload = "auto";
+    video.playsInline = true;
+    const listo = evento("loadeddata");
+    video.src = url;
+    await listo;
+    if (!video.videoWidth) return null;
+    const buscado = evento("seeked");
+    video.currentTime = Math.min(1, (Number.isFinite(video.duration) ? video.duration : 0) / 2);
+    await buscado;
+    const lienzo = document.createElement("canvas");
+    lienzo.width = 640;
+    lienzo.height = 400;
+    const escala = Math.max(640 / video.videoWidth, 400 / video.videoHeight);
+    const w = video.videoWidth * escala, h = video.videoHeight * escala;
+    lienzo.getContext("2d").drawImage(video, (640 - w) / 2, (400 - h) / 2, w, h);
+    return await new Promise((r) => lienzo.toBlob(r, "image/jpeg", 0.82));
+  } catch { return null; } finally {
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(url);
+  }
+}
+
+// fetch no informa del progreso de una subida; XMLHttpRequest sí.
+function enviarVideo(nombre) {
+  return new Promise((bien, mal) => {
+    envio = new XMLHttpRequest();
+    envio.open("POST", `api/videos?${new URLSearchParams({ nombre })}`);
+    envio.responseType = "json";
+    envio.upload.onprogress = (e) => { $("#progress").value = e.loaded / e.total; };
+    envio.onload = () => (envio.status === 200 ? bien(envio.response) : mal(new Error(envio.response?.error ?? "servidor")));
+    envio.onerror = () => mal(new Error("red"));
+    envio.onabort = () => mal(new Error("cancelado"));
+    envio.send(archivo);
+  });
+}
+subida.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const nombre = subida.nombre.value.trim(), boton = subida.querySelector("[type=submit]");
+  if (boton.disabled) return;
+  const fallo = !archivo ? "archivo" : !nombre ? "nombre" : !subida.derechos.checked ? "derechos" : "";
+  mostrarError(subida, fallo);
+  if (fallo) return;
+  boton.disabled = true;
+  $("#progress").value = 0;
+  $("#progress").hidden = false;
+  try {
+    const imagen = await miniatura(archivo);
+    if (!$("#upload").open) return;
+    const { id } = await enviarVideo(nombre);
+    envio = null;
+    // Sin miniatura el wallpaper se publica igual.
+    if (imagen) await pedir("PUT", `videos/${id}/miniatura`, imagen).catch(() => {});
+    $("#upload").close();
+    $("#search").value = "";
+    elegirFiltro("");
+  } catch (error) {
+    if (error.message === "sin_sesion") { yo = null; pintarCuenta(); }
+    if (error.message !== "cancelado") mostrarError(subida, error.message);
+  } finally {
+    envio = null;
+    boton.disabled = false;
+    $("#progress").hidden = true;
+  }
+});
+
+// --- Detalle ---
+const detalle = $("#detail"), reproductor = $("#detail-video");
+const MOTIVOS = { derechos: ["derechos", "copyright"], sexual: ["contenido sexual", "sexual content"], violencia: ["violencia u odio", "violence or hate"], otro: ["otro", "other"] };
+let abierto = null;
+
+function pintarDetalle() {
+  if (!abierto) return;
+  const fecha = new Date(abierto.creado).toLocaleDateString(Idioma.actual, { day: "numeric", month: "long", year: "numeric" });
+  $("#detail-title").textContent = abierto.nombre;
+  $("#detail-meta").textContent = `${abierto.autor}, ${fecha}. ${abierto.formato.toUpperCase()}, ${tamano(abierto.bytes)}`;
+  $("#detail-note").textContent = L("Tu navegador no puede reproducir este archivo. Descárgalo para usarlo en StardestLive.", "Your browser can't play this file. Download it to use it in StardestLive.");
+  $("#detail-delete").hidden = !abierto.puedeBorrar;
+  $("#detail-report").hidden = yo?.id === abierto.autor_id;
+  $("#detail-reports").hidden = $("#detail-dismiss").hidden = !abierto.denuncias;
+  if (abierto.denuncias) $("#detail-reports").textContent = `${L("Denuncias", "Reports")}: ${abierto.denuncias} (${abierto.motivos.map((m) => L(...MOTIVOS[m])).join(", ")})`;
+}
+function abrirDetalle(video) {
+  abierto = video;
+  const url = `archivos/videos/${video.id}`;
+  $("#detail-photo").src = foto(video.autor_id);
+  $("#detail-download").href = `${url}?descargar`;
+  mostrarError(detalle);
+  $("#detail-report").disabled = false;
+  $("#detail-note").hidden = true;
+  reproductor.hidden = false;
+  if (video.miniatura) reproductor.poster = `archivos/miniaturas/${video.id}`;
+  else reproductor.removeAttribute("poster");
+  reproductor.src = url;
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) reproductor.play().catch(() => {});
+  pintarDetalle();
+  detalle.showModal();
+}
+reproductor.addEventListener("error", () => {
+  if (!reproductor.hasAttribute("src")) return;
+  reproductor.hidden = true;
+  $("#detail-note").hidden = false;
+});
+detalle.addEventListener("close", () => {
+  if (detalle.open) return;   // El aviso llega tarde: ya se ha abierto otro.
+  reproductor.removeAttribute("src");
+  reproductor.load();
+  abierto = null;
+});
+
+$("#detail-delete").addEventListener("click", () => { mostrarError($("#confirm")); $("#confirm").showModal(); });
+$("#confirm-delete").addEventListener("click", async () => {
+  try {
+    await pedir("DELETE", `videos/${abierto.id}`);
+    $("#confirm").close();
+    detalle.close();
+    cargar();
+  } catch (error) { mostrarError($("#confirm"), error.message); }
+});
+$("#detail-dismiss").addEventListener("click", async () => {
+  try {
+    await pedir("DELETE", `videos/${abierto.id}/denuncia`);
+    detalle.close();
+    cargar();
+  } catch (error) { mostrarError(detalle, error.message); }
+});
+
+const denuncia = $("#report-form");
+function abrirDenuncia() { denuncia.reset(); mostrarError(denuncia); $("#report").showModal(); }
+$("#detail-report").addEventListener("click", () => (yo ? abrirDenuncia() : pedirCuenta(abrirDenuncia)));
+denuncia.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    await pedir("POST", `videos/${abierto.id}/denuncia`, { motivo: denuncia.motivo.value });
+    $("#report").close();
+    $("#detail-report").disabled = true;
+    $("#detail-report").textContent = L("Denuncia enviada", "Report sent");
+  } catch (error) { mostrarError(denuncia, error.message); }
+});
+detalle.addEventListener("close", () => { $("#detail-report").textContent = L("Denunciar", "Report"); });
+
+// --- Inicio ---
+addEventListener("idioma", () => {
+  $$(".error").forEach((el) => { el.textContent = ""; });
+  cambiarModo(modo);
+  pintarArchivo();
+  pintarLista();
+  pintarDetalle();
+});
+cambiarModo("entrar");
+(async () => {
+  try {
+    ({ yo, maximo } = await pedir("GET", "sesion"));
+  } catch {
+    lista.estado = "error";
+    return pintarLista();
+  }
+  $("#upload-open").hidden = $("#filters").hidden = false;
+  pintarCuenta();
+  pintarArchivo();
+  cargar();
+})();

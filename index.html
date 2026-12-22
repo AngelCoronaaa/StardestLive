@@ -3,32 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>StardestLive: videos como fondo de pantalla en tu Mac</title>
-<meta name="description" content="StardestLive reproduce tus videos en bucle detrás de los iconos del escritorio. Para Mac con chip de Apple y macOS 14 o posterior.">
+<title data-en="StardestLive: video wallpapers for your Mac">StardestLive: videos como fondo de pantalla en tu Mac</title>
+<meta name="description" content="StardestLive reproduce tus videos en bucle detrás de los iconos del escritorio. Para Mac con chip de Apple y macOS 14 o posterior." data-en-content="StardestLive loops your videos behind your desktop icons. For Macs with Apple silicon and macOS 14 or later.">
 <meta property="og:title" content="StardestLive">
-<meta property="og:description" content="Pon un video de fondo en tu Mac.">
+<meta property="og:description" content="Pon un video de fondo en tu Mac." data-en-content="Set a video as your Mac wallpaper.">
 <meta property="og:type" content="website">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="img/favicon.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="estilos.css">
+<script src="idioma.js" defer></script>
 <script src="escenas.js" defer></script>
 <script src="web.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#contenido">Ir al contenido</a>
+<a class="skip" href="#contenido" data-en="Skip to content">Ir al contenido</a>
 
 <header class="toolbar glass" data-over="media">
-  <a class="brand" href="#inicio"><img src="img/icono.png" alt="" width="32" height="32">StardestLive</a>
-  <nav aria-label="Secciones">
-    <a href="#funciones">Funciones</a>
-    <a href="#instalar">Instalar</a>
+  <a class="brand" href="#inicio"><img src="img/icono.png" alt="" width="32" height="32"><span>StardestLive</span></a>
+  <nav aria-label="Secciones" data-en-aria-label="Sections">
+    <a href="#funciones" data-en="Features">Funciones</a>
+    <a href="biblioteca.html" data-en="Library">Biblioteca</a>
+    <a href="#instalar" data-en="Install">Instalar</a>
   </nav>
+  <button class="icon-button" id="language" type="button" aria-label="Switch to English" data-en-aria-label="Cambiar a español" lang="en"><span data-en="ES">EN</span></button>
   <button class="icon-button" id="pause" type="button" aria-label="Pausar los fondos" title="Pausar los fondos">
     <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" rx="1"/><rect x="11.5" y="4" width="3.5" height="12" rx="1"/></svg>
     <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.6v10.8a.8.8 0 0 0 1.2.7l9-5.4a.8.8 0 0 0 0-1.4l-9-5.4a.8.8 0 0 0-1.2.7Z"/></svg>
   </button>
-  <a class="btn btn--prominent btn--small" id="toolbar-download" href="descargas/StardestLive-2.2.0.dmg" download hidden>Descargar</a>
+  <a class="btn btn--prominent btn--small" id="toolbar-download" href="descargas/StardestLive-2.2.0.dmg" download hidden data-en="Download">Descargar</a>
 </header>
 
 <main id="contenido">
@@ -38,20 +41,20 @@
       <video id="hero-video" muted loop playsinline hidden></video>
     </div>
     <div class="hero-content">
-      <h1>Pon un video de fondo en tu Mac</h1>
-      <p class="lead">StardestLive lo reproduce en bucle detrás de los iconos del escritorio.</p>
+      <h1 data-en="Set a video as your Mac wallpaper">Pon un video de fondo en tu Mac</h1>
+      <p class="lead" data-en="StardestLive loops it behind your desktop icons.">StardestLive lo reproduce en bucle detrás de los iconos del escritorio.</p>
       <div class="hero-action">
-        <a class="btn btn--prominent" id="hero-download" href="descargas/StardestLive-2.2.0.dmg" download>Descargar para Mac</a>
-        <p>Versión 2.2.0, 1,3 MB. Necesita un chip de Apple y macOS 14 o posterior.</p>
+        <a class="btn btn--prominent" id="hero-download" href="descargas/StardestLive-2.2.0.dmg" download data-en="Download for Mac">Descargar para Mac</a>
+        <p data-en="Version 2.2.0, 1.3 MB. Requires Apple silicon and macOS 14 or later.">Versión 2.2.0, 1,3 MB. Necesita un chip de Apple y macOS 14 o posterior.</p>
       </div>
 
       <div class="shelf glass">
-        <h2 id="shelf-title">Prueba un fondo aquí</h2>
+        <h2 id="shelf-title" data-en="Try a wallpaper here">Prueba un fondo aquí</h2>
         <div class="cells" role="group" aria-labelledby="shelf-title">
-          <button class="cell" type="button" data-scene="olas" aria-pressed="true"><img src="img/olas.jpg" alt="" width="320" height="200">Olas</button>
-          <button class="cell" type="button" data-scene="dunas" aria-pressed="false"><img src="img/dunas.jpg" alt="" width="320" height="200">Dunas</button>
-          <button class="cell" type="button" data-scene="aurora" aria-pressed="false"><img src="img/aurora.jpg" alt="" width="320" height="200">Aurora</button>
-          <button class="cell" type="button" data-scene="nevada" aria-pressed="false"><img src="img/nevada.jpg" alt="" width="320" height="200">Nevada</button>
+          <button class="cell" type="button" data-scene="olas" aria-pressed="true"><img src="img/olas.jpg" alt="" width="320" height="200"><span data-en="Waves">Olas</span></button>
+          <button class="cell" type="button" data-scene="dunas" aria-pressed="false"><img src="img/dunas.jpg" alt="" width="320" height="200"><span data-en="Dunes">Dunas</span></button>
+          <button class="cell" type="button" data-scene="aurora" aria-pressed="false"><img src="img/aurora.jpg" alt="" width="320" height="200"><span data-en="Aurora">Aurora</span></button>
+          <button class="cell" type="button" data-scene="nevada" aria-pressed="false"><img src="img/nevada.jpg" alt="" width="320" height="200"><span data-en="Snowfall">Nevada</span></button>
           <button class="cell" type="button" id="own-video" aria-pressed="false">
             <span class="add"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg></span>
             <span class="cell-name">Elegir video…</span>
@@ -66,48 +69,48 @@
   <div id="funciones">
     <section class="block">
       <div class="block-text">
-        <h2>Encuadra el video</h2>
-        <p>Arrástralo y acércalo hasta el 300 %. StardestLive guarda la posición de cada video.</p>
+        <h2 data-en="Frame the video">Encuadra el video</h2>
+        <p data-en="Drag it and zoom in up to 300%. StardestLive remembers the position of each video.">Arrástralo y acércalo hasta el 300 %. StardestLive guarda la posición de cada video.</p>
       </div>
       <div class="framing">
-        <div class="display" id="frame" tabindex="0" role="group" aria-label="Vista previa del encuadre. Usa las flechas del teclado para mover el video.">
+        <div class="display" id="frame" tabindex="0" role="group" aria-label="Vista previa del encuadre. Usa las flechas del teclado para mover el video." data-en-aria-label="Framing preview. Use the arrow keys to move the video.">
           <div class="movable" id="movable"><canvas data-play="dunas"></canvas></div>
         </div>
         <div class="panel">
-          <div class="arrows" role="group" aria-label="Mover el video">
-            <button type="button" data-move="0,1" aria-label="Arriba"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
-            <button type="button" data-move="-1,0" aria-label="Izquierda"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg></button>
-            <button type="button" data-move="0,-1" aria-label="Abajo"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M5 11l5 5 5-5"/></svg></button>
-            <button type="button" data-move="1,0" aria-label="Derecha"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
+          <div class="arrows" role="group" aria-label="Mover el video" data-en-aria-label="Move the video">
+            <button type="button" data-move="0,1" aria-label="Arriba" data-en-aria-label="Up"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5"/></svg></button>
+            <button type="button" data-move="-1,0" aria-label="Izquierda" data-en-aria-label="Left"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg></button>
+            <button type="button" data-move="0,-1" aria-label="Abajo" data-en-aria-label="Down"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M5 11l5 5 5-5"/></svg></button>
+            <button type="button" data-move="1,0" aria-label="Derecha" data-en-aria-label="Right"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
           </div>
-          <label class="zoom">Zoom
+          <label class="zoom"><span>Zoom</span>
             <input type="range" id="zoom" min="1" max="3" step="0.01" value="1">
             <output id="zoom-value" for="zoom">100 %</output>
           </label>
-          <button class="btn btn--tinted" type="button" id="reset" disabled>Restablecer</button>
+          <button class="btn btn--tinted" type="button" id="reset" disabled data-en="Reset">Restablecer</button>
         </div>
       </div>
     </section>
 
     <section class="block">
       <div class="block-text">
-        <h2>Un fondo para cada pantalla</h2>
-        <p>Usa el mismo video en todas o elige uno distinto para cada una.</p>
+        <h2 data-en="A wallpaper for each display">Un fondo para cada pantalla</h2>
+        <p data-en="Use the same video on all of them or pick a different one for each.">Usa el mismo video en todas o elige uno distinto para cada una.</p>
       </div>
       <div class="displays">
         <div>
           <div class="display"><canvas data-play="nevada" id="display-1"></canvas></div>
-          <label class="picker">Pantalla principal
+          <label class="picker"><span data-en="Main display">Pantalla principal</span>
             <select data-display="display-1">
-              <option value="olas">Olas</option><option value="dunas">Dunas</option><option value="aurora">Aurora</option><option value="nevada" selected>Nevada</option>
+              <option value="olas" data-en="Waves">Olas</option><option value="dunas" data-en="Dunes">Dunas</option><option value="aurora" data-en="Aurora">Aurora</option><option value="nevada" selected data-en="Snowfall">Nevada</option>
             </select>
           </label>
         </div>
         <div>
           <div class="display"><canvas data-play="olas" id="display-2"></canvas></div>
-          <label class="picker">Segunda pantalla
+          <label class="picker"><span data-en="Second display">Segunda pantalla</span>
             <select data-display="display-2">
-              <option value="olas" selected>Olas</option><option value="dunas">Dunas</option><option value="aurora">Aurora</option><option value="nevada">Nevada</option>
+              <option value="olas" selected data-en="Waves">Olas</option><option value="dunas" data-en="Dunes">Dunas</option><option value="aurora" data-en="Aurora">Aurora</option><option value="nevada" data-en="Snowfall">Nevada</option>
             </select>
           </label>
         </div>
@@ -116,14 +119,14 @@
 
     <section class="block block--side">
       <div class="block-text">
-        <h2>También en la pantalla de bloqueo</h2>
-        <div class="segmented" role="group" aria-label="Fondo de la pantalla de bloqueo">
-          <button type="button" data-lock="still" aria-pressed="true">Imagen fija</button>
-          <button type="button" data-lock="animated" aria-pressed="false">Animado</button>
+        <h2 data-en="On the lock screen too">También en la pantalla de bloqueo</h2>
+        <div class="segmented" role="group" aria-label="Fondo de la pantalla de bloqueo" data-en-aria-label="Lock screen wallpaper">
+          <button type="button" data-lock="still" aria-pressed="true" data-en="Still image">Imagen fija</button>
+          <button type="button" data-lock="animated" aria-pressed="false" data-en="Animated">Animado</button>
         </div>
         <div aria-live="polite">
-          <p data-lock-note="still">Sustituye el fondo de macOS por una imagen fija del video.</p>
-          <p data-lock-note="animated" hidden>Añade el video a los fondos de macOS, y ahí eliges StardestLive. Es una función experimental: una actualización de macOS puede hacer que deje de funcionar.</p>
+          <p data-lock-note="still" data-en="Replaces the macOS wallpaper with a still image from the video.">Sustituye el fondo de macOS por una imagen fija del video.</p>
+          <p data-lock-note="animated" hidden data-en="Adds the video to the macOS wallpapers, where you choose StardestLive. This feature is experimental. A macOS update can stop it from working.">Añade el video a los fondos de macOS, y ahí eliges StardestLive. Es una función experimental: una actualización de macOS puede hacer que deje de funcionar.</p>
         </div>
       </div>
       <div class="display lock">
@@ -134,48 +137,56 @@
 
     <section class="block">
       <div class="block-text">
-        <h2>Cuándo se pausa</h2>
-        <p>El video se detiene al bloquear el Mac o apagarse la pantalla. Lo demás lo decides en Ajustes.</p>
+        <h2 data-en="When it pauses">Cuándo se pausa</h2>
+        <p data-en="The video stops when you lock the Mac or the display sleeps. You choose the rest in Settings.">El video se detiene al bloquear el Mac o apagarse la pantalla. Lo demás lo decides en Ajustes.</p>
       </div>
       <dl class="list">
-        <div><dt>Cuando las ventanas tapan el escritorio</dt><dd>Activado de inicio</dd></div>
-        <div><dt>En modo de bajo consumo</dt><dd>Activado de inicio</dd></div>
-        <div><dt>Con batería</dt><dd>Desactivado de inicio</dd></div>
+        <div><dt data-en="When windows cover the desktop">Cuando las ventanas tapan el escritorio</dt><dd data-en="On by default">Activado de inicio</dd></div>
+        <div><dt data-en="In Low Power Mode">En modo de bajo consumo</dt><dd data-en="On by default">Activado de inicio</dd></div>
+        <div><dt data-en="On battery">Con batería</dt><dd data-en="Off by default">Desactivado de inicio</dd></div>
       </dl>
     </section>
 
     <section class="block">
-      <div class="block-text"><h2>Especificaciones</h2></div>
+      <div class="block-text"><h2 data-en="Specifications">Especificaciones</h2></div>
       <dl class="list">
-        <div><dt>Formatos</dt><dd>MP4, MOV, MKV y WebM. Algunos códecs, como AV1, dependen del chip de tu Mac.</dd></div>
-        <div><dt>Tamaño</dt><dd>Rellenar, ajustar o estirar</dd></div>
-        <div><dt>Velocidad</dt><dd>De 0,5× a 2×</dd></div>
-        <div><dt>Sonido</dt><dd>Apagado de inicio. Si lo activas, suena solo en la pantalla principal.</dd></div>
-        <div><dt>Inicio</dt><dd>Se abre al iniciar sesión. Puedes desactivarlo en Ajustes.</dd></div>
-        <div><dt>Privacidad</dt><dd>La app no se conecta a internet. Los videos se copian a una carpeta de tu Mac.</dd></div>
-        <div><dt>Idioma</dt><dd>Español</dd></div>
+        <div><dt data-en="Formats">Formatos</dt><dd data-en="MP4, MOV, MKV and WebM. Some codecs, such as AV1, depend on your Mac&#x27;s chip.">MP4, MOV, MKV y WebM. Algunos códecs, como AV1, dependen del chip de tu Mac.</dd></div>
+        <div><dt data-en="Size">Tamaño</dt><dd data-en="Fill, fit or stretch">Rellenar, ajustar o estirar</dd></div>
+        <div><dt data-en="Speed">Velocidad</dt><dd data-en="0.5× to 2×">De 0,5× a 2×</dd></div>
+        <div><dt data-en="Sound">Sonido</dt><dd data-en="Off by default. If you turn it on, it plays only on the main display.">Apagado de inicio. Si lo activas, suena solo en la pantalla principal.</dd></div>
+        <div><dt data-en="Startup">Inicio</dt><dd data-en="Opens when you log in. You can turn this off in Settings.">Se abre al iniciar sesión. Puedes desactivarlo en Ajustes.</dd></div>
+        <div><dt data-en="Privacy">Privacidad</dt><dd data-en="The app doesn&#x27;t connect to the internet. Videos are copied to a folder on your Mac.">La app no se conecta a internet. Los videos se copian a una carpeta de tu Mac.</dd></div>
+        <div><dt data-en="App language">Idioma</dt><dd data-en="Spanish">Español</dd></div>
       </dl>
     </section>
   </div>
 
+  <section class="block">
+    <div class="block-text">
+      <h2 data-en="Wallpaper library">Biblioteca de wallpapers</h2>
+      <p data-en="Download videos shared by other people or upload your own, in MP4 or MKV.">Descarga videos que comparten otras personas o sube los tuyos, en MP4 o MKV.</p>
+    </div>
+    <a class="btn btn--tinted" href="biblioteca.html" data-en="Open the library">Abrir la biblioteca</a>
+  </section>
+
   <section class="block" id="instalar">
     <div class="block-text">
-      <h2>Instalar StardestLive</h2>
-      <p>Apple no ha verificado esta app, así que macOS la bloquea la primera vez. Se autoriza una sola vez.</p>
+      <h2 data-en="Install StardestLive">Instalar StardestLive</h2>
+      <p data-en="Apple hasn&#x27;t verified this app, so macOS blocks it the first time. You only need to allow it once.">Apple no ha verificado esta app, así que macOS la bloquea la primera vez. Se autoriza una sola vez.</p>
     </div>
     <div>
       <ol class="steps">
-        <li>Abre el archivo descargado y arrastra StardestLive a la carpeta Aplicaciones.</li>
-        <li>Abre StardestLive desde Aplicaciones y cierra el aviso de macOS.</li>
-        <li>Ve a Ajustes del Sistema › Privacidad y seguridad, baja hasta Seguridad y haz clic en Abrir igualmente.</li>
-        <li>Arrastra un video a la ventana de StardestLive.</li>
+        <li data-en="Open the downloaded file and drag StardestLive to the Applications folder.">Abre el archivo descargado y arrastra StardestLive a la carpeta Aplicaciones.</li>
+        <li data-en="Open StardestLive from Applications and close the macOS warning.">Abre StardestLive desde Aplicaciones y cierra el aviso de macOS.</li>
+        <li data-en="Go to System Settings › Privacy &amp; Security, scroll down to Security and click Open Anyway.">Ve a Ajustes del Sistema › Privacidad y seguridad, baja hasta Seguridad y haz clic en Abrir igualmente.</li>
+        <li data-en="Drag a video onto the StardestLive window.">Arrastra un video a la ventana de StardestLive.</li>
       </ol>
-      <a class="btn btn--prominent" id="install-download" href="descargas/StardestLive-2.2.0.dmg" download>Descargar para Mac</a>
+      <a class="btn btn--prominent" id="install-download" href="descargas/StardestLive-2.2.0.dmg" download data-en="Download for Mac">Descargar para Mac</a>
       <details>
-        <summary>Comprobar la descarga</summary>
-        <p>Ejecuta este comando en Terminal:</p>
+        <summary data-en="Verify the download">Comprobar la descarga</summary>
+        <p data-en="Run this command in Terminal:">Ejecuta este comando en Terminal:</p>
         <code>shasum -a 256 ~/Downloads/StardestLive-2.2.0.dmg</code>
-        <p>El resultado tiene que ser:</p>
+        <p data-en="The result must be:">El resultado tiene que ser:</p>
         <code>e806a6991a44ed2d9843200898001ba4988413d0ca37300fae721ff1bedfb65c</code>
       </details>
     </div>
