@@ -15,6 +15,7 @@ const MAX_VIDEO = Number(process.env.MAX_MB_VIDEO || 300) * MB;
 const MAX_USUARIO = Number(process.env.MAX_GB_USUARIO || 2) * GB;
 const MAX_TOTAL = Number(process.env.MAX_GB_TOTAL || 20) * GB;
 const PROXY = process.env.DETRAS_DE_PROXY === "1";
+const MAX_FOTO = 512 * 1024;
 const DIAS_SESION = 30, POR_PAGINA = 24;
 const MOTIVOS = ["derechos", "sexual", "violencia", "otro"];
 const UUID = "([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})";
@@ -68,7 +69,7 @@ async function exigirSesion(req) {
   if (!yo) throw new Fallo(401, "sin_sesion");
   return yo;
 }
-const publico = (u) => u && { id: u.id, usuario: u.usuario, correo: u.correo, admin: u.es_admin };
+const publico = (u) => u && { id: u.id, usuario: u.usuario, correo: u.correo, admin: u.es_admin, foto: u.foto };
 
 // --- Límite de intentos ---
 const intentos = new Map();
@@ -120,14 +121,14 @@ async function registrar(req, res) {
   if (correo.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) throw new Fallo(400, "correo");
   if (!/^[\p{L}\p{N}_.-]{3,24}$/u.test(usuario)) throw new Fallo(400, "usuario");
   if (clave.length < 8 || clave.length > 200) throw new Fallo(400, "clave");
-  const foto = Buffer.from(texto(datos.foto), "base64");
-  if (!esJPEG(foto) || foto.length > 512 * 1024) throw new Fallo(400, "foto");
+  const foto = datos.foto ? Buffer.from(texto(datos.foto), "base64") : null;
+  if (foto && (!esJPEG(foto) || foto.length > MAX_FOTO)) throw new Fallo(400, "foto");
 
   const id = randomUUID();
   const hash = await cifrar(clave);
-  await writeFile(archivoFoto(id), foto);
+  if (foto) await writeFile(archivoFoto(id), foto);
   try {
-    const [nuevo] = await consulta("INSERT INTO usuarios (id, correo, usuario, clave) VALUES ($1, $2, $3, $4) RETURNING *", [id, correo, usuario, hash]);
+    const [nuevo] = await consulta("INSERT INTO usuarios (id, correo, usuario, clave, foto) VALUES ($1, $2, $3, $4, $5) RETURNING *", [id, correo, usuario, hash, Boolean(foto)]);
     await abrirSesion(req, res, id);
     return publico(nuevo);
   } catch (error) {
@@ -135,6 +136,14 @@ async function registrar(req, res) {
     await rm(archivoFoto(id), { force: true });
     throw new Fallo(409, error.constraint === "usuarios_correo" ? "correo_en_uso" : "usuario_en_uso");
   }
+}
+
+async function ponerFoto(req) {
+  const yo = await exigirSesion(req);
+  const foto = await cuerpo(req, MAX_FOTO);
+  if (!esJPEG(foto)) throw new Fallo(400, "foto");
+  await writeFile(archivoFoto(yo.id), foto);
+  await consulta("UPDATE usuarios SET foto = true WHERE id = $1", [yo.id]);
 }
 
 async function entrar(req, res) {
@@ -175,7 +184,7 @@ async function listar(req, url) {
   const pagina = Math.min(Math.max(Math.trunc(Number(url.searchParams.get("pagina"))) || 0, 0), 10_000);
   const buscar = (url.searchParams.get("buscar") ?? "").slice(0, 80).replaceAll("\0", "").replace(/[\\%_]/g, "\\$&");
   const filas = await consulta(`
-    SELECT v.id, v.nombre, v.formato, v.bytes, v.miniatura, v.creado, u.id AS autor_id, u.usuario AS autor,
+    SELECT v.id, v.nombre, v.formato, v.bytes, v.miniatura, v.creado, u.id AS autor_id, u.usuario AS autor, u.foto AS autor_foto,
            (SELECT count(*)::int FROM denuncias d WHERE d.video_id = v.id) AS denuncias,
            (SELECT array_agg(DISTINCT d.motivo) FROM denuncias d WHERE d.video_id = v.id) AS motivos
     FROM videos v JOIN usuarios u ON u.id = v.usuario_id
@@ -187,7 +196,7 @@ async function listar(req, url) {
   return {
     hayMas: filas.length > POR_PAGINA,
     videos: filas.slice(0, POR_PAGINA).map(({ denuncias, motivos, bytes, ...v }) => ({
-      ...v, bytes: Number(bytes), puedeBorrar: Boolean(yo && (yo.es_admin || yo.id === v.autor_id)),
+      ...v, bytes: Number(bytes),
       ...(yo?.es_admin ? { denuncias, motivos: motivos ?? [] } : {}),
     })),
   };
@@ -331,7 +340,7 @@ async function archivos(req, res, url) {
     return enviar(req, res, archivoVideo(video), url.searchParams.has("descargar") ? { "Content-Disposition": descarga } : {});
   }
   if ((m = url.pathname.match(`^/archivos/miniaturas/${UUID}$`))) return enviar(req, res, archivoMiniatura(m[1]), larga);
-  if ((m = url.pathname.match(`^/archivos/fotos/${UUID}$`))) return enviar(req, res, archivoFoto(m[1]), larga);
+  if ((m = url.pathname.match(`^/archivos/fotos/${UUID}$`))) return enviar(req, res, archivoFoto(m[1]));
   const nombre = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
   if (PAGINAS.has(nombre) || /^(img|descargas)\/[\w-][\w.-]*$/.test(nombre)) return enviar(req, res, path.join(RAIZ, nombre));
   throw new Fallo(404, "no_existe");
@@ -351,6 +360,7 @@ async function api(req, res, url) {
     case "POST /api/registro": return registrar(req, res);
     case "POST /api/entrar": return entrar(req, res);
     case "POST /api/salir": return salir(req, res);
+    case "PUT /api/foto": return ponerFoto(req);
     case "DELETE /api/cuenta": return borrarCuenta(req, res);
     case "GET /api/videos": return listar(req, url);
     case "POST /api/videos": return subir(req, url);

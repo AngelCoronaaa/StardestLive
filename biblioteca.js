@@ -49,9 +49,21 @@ const tamano = (bytes) => {
   const mb = Math.max(bytes / 1024 ** 2, 0.1);
   return `${mb.toLocaleString(Idioma.actual, { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
 };
-const foto = (id) => `archivos/fotos/${id}`;
+/** La foto de la persona o, si no tiene, su inicial. */
+function pintarAvatar(el, { id, usuario, foto }) {
+  if (!foto) return void (el.textContent = [...usuario][0].toUpperCase());
+  const imagen = new Image();
+  imagen.alt = "";
+  imagen.src = `archivos/fotos/${id}?${versionFoto}`;
+  el.replaceChildren(imagen);
+}
+let versionFoto = "";
+
+const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+new Escenas.Scene($("#stage-scene"), "aurora");
 
 // --- Lista ---
+let actual = null;   // El wallpaper que llena la página.
 const lista = { videos: [], pagina: 0, hayMas: false, filtro: "", estado: "cargando" };
 let peticion = 0;
 
@@ -72,6 +84,10 @@ async function cargar(mas = false) {
     if (!mas) Object.assign(lista, { videos: [], hayMas: false });
     lista.estado = "error";
   }
+  const nuevo = actual && lista.videos.find((v) => v.id === actual.id);
+  if (nuevo) actual = nuevo;
+  if (actual) pintarElegido();
+  else elegir(lista.videos[0] ?? null);
   pintarLista();
 }
 
@@ -91,7 +107,12 @@ function tarjeta(video) {
   nombre.textContent = video.nombre;
   autor.textContent = video.autor;
   boton.append(cartel, nombre, autor);
-  boton.addEventListener("click", () => abrirDetalle(video));
+  boton.setAttribute("aria-pressed", video.id === actual?.id);
+  boton.addEventListener("click", () => {
+    elegir(video);
+    scrollTo({ top: 0, behavior: quieto.matches ? "instant" : "smooth" });
+    $("#now-title").focus({ preventScroll: true });
+  });
   li.append(boton);
   return li;
 }
@@ -105,9 +126,10 @@ function pintarLista() {
     if ($("#search").value.trim()) texto = L("Ningún wallpaper coincide con la búsqueda.", "No wallpapers match your search.");
     else if (lista.filtro === "mios") texto = L("Aún no has subido ningún wallpaper.", "You haven't uploaded any wallpapers yet.");
     else if (lista.filtro === "denunciados") texto = L("No hay wallpapers denunciados.", "There are no reported wallpapers.");
-    else texto = L("Aún no hay wallpapers. Sube el primero.", "There are no wallpapers yet. Upload the first one.");
   }
   $("#empty").textContent = texto;
+  // Sin nada que enseñar, la escena de fondo ocupa toda la página.
+  $("#shelf").hidden = !lista.videos.length && !lista.filtro && !$("#search").value.trim();
 }
 
 function elegirFiltro(filtro) {
@@ -133,7 +155,8 @@ function pintarCuenta() {
   $("#sign-in").hidden = Boolean(yo);
   $("#account").hidden = $("#scope").hidden = !yo;
   $("[data-scope=denunciados]").hidden = !yo?.admin;
-  if (yo) $("#account-photo").src = foto(yo.id);
+  if (yo) pintarAvatar($("#account-photo"), yo);
+  if (lista.estado !== "cargando") pintarElegido();
 }
 
 let modo = "entrar", trasEntrar = null, fotoNueva = "";
@@ -146,7 +169,7 @@ function cambiarModo(nuevo) {
   cuenta.querySelectorAll("[data-only]").forEach((el) => { el.hidden = !registro; });
   $("#auth-title").textContent = cuenta.querySelector("[type=submit]").textContent =
     registro ? L("Crear cuenta", "Create account") : L("Entrar", "Sign in");
-  $("#photo-label").textContent = fotoNueva ? L("Cambiar foto", "Change photo") : L("Elegir foto de perfil", "Choose profile photo");
+  $("#photo-label").textContent = fotoNueva ? L("Cambiar foto", "Change photo") : L("Añadir foto (opcional)", "Add photo (optional)");
   cuenta.clave.autocomplete = registro ? "new-password" : "current-password";
 }
 $$("[data-mode]").forEach((b) => b.addEventListener("click", () => { mostrarError(cuenta); cambiarModo(b.dataset.mode); }));
@@ -161,18 +184,21 @@ function pedirCuenta(despues = null) {
 $("#sign-in").addEventListener("click", () => pedirCuenta());
 
 // La foto se recorta y se reduce aquí; así tampoco viajan sus datos de ubicación.
+async function recortar(archivo) {
+  const imagen = await createImageBitmap(archivo);
+  const lado = Math.min(imagen.width, imagen.height), lienzo = document.createElement("canvas");
+  lienzo.width = lienzo.height = 256;
+  const pincel = lienzo.getContext("2d");
+  pincel.fillStyle = "#ffffff";
+  pincel.fillRect(0, 0, 256, 256);
+  pincel.drawImage(imagen, (imagen.width - lado) / 2, (imagen.height - lado) / 2, lado, lado, 0, 0, 256, 256);
+  return lienzo;
+}
 $("#photo").addEventListener("change", async (event) => {
   const [archivo] = event.target.files;
   if (!archivo) return;
   try {
-    const imagen = await createImageBitmap(archivo);
-    const lado = Math.min(imagen.width, imagen.height), lienzo = document.createElement("canvas");
-    lienzo.width = lienzo.height = 256;
-    const pincel = lienzo.getContext("2d");
-    pincel.fillStyle = "#ffffff";
-    pincel.fillRect(0, 0, 256, 256);
-    pincel.drawImage(imagen, (imagen.width - lado) / 2, (imagen.height - lado) / 2, lado, lado, 0, 0, 256, 256);
-    const url = lienzo.toDataURL("image/jpeg", 0.88);
+    const url = (await recortar(archivo)).toDataURL("image/jpeg", 0.88);
     fotoNueva = url.split(",")[1];
     $("#photo-preview").src = url;
     $("#photo-preview").hidden = false;
@@ -194,7 +220,6 @@ cuenta.addEventListener("submit", async (event) => {
   fallo();
   if (!cuenta.correo.checkValidity()) return fallo("correo", cuenta.correo);
   if (modo === "registro") {
-    if (!fotoNueva) return fallo("foto");
     if (usuario.length < 3) return fallo("usuario", cuenta.usuario);
     if (clave.length < 8) return fallo("clave", cuenta.clave);
   }
@@ -215,9 +240,30 @@ cuenta.addEventListener("submit", async (event) => {
 });
 
 const perfil = $("#profile-form");
-$("#account").addEventListener("click", () => {
+function pintarPerfil() {
+  if (!yo) return;
   $("#profile-name").textContent = yo.usuario;
   $("#profile-email").textContent = yo.correo;
+  $("#profile-photo-label").textContent = yo.foto ? L("Cambiar foto", "Change photo") : L("Añadir foto", "Add photo");
+  pintarAvatar($("#profile-photo"), yo);
+}
+$("#new-photo").addEventListener("change", async (event) => {
+  const [archivo] = event.target.files;
+  event.target.value = "";
+  if (!archivo) return;
+  mostrarError(perfil);
+  try {
+    const lienzo = await recortar(archivo).catch(() => { throw new Error("foto"); });
+    await pedir("PUT", "foto", await new Promise((r) => lienzo.toBlob(r, "image/jpeg", 0.88)));
+    yo.foto = true;
+    versionFoto = Date.now();
+    pintarPerfil();
+    pintarCuenta();
+    cargar();
+  } catch (error) { mostrarError(perfil, error.message); }
+});
+$("#account").addEventListener("click", () => {
+  pintarPerfil();
   perfil.reset();
   perfil.querySelector("details").open = false;
   mostrarError(perfil);
@@ -273,7 +319,7 @@ function abrirSubida() {
   pintarArchivo();
   $("#upload").showModal();
 }
-$("#upload-open").addEventListener("click", () => (yo ? abrirSubida() : pedirCuenta(abrirSubida)));
+$$("[data-upload]").forEach((b) => b.addEventListener("click", () => (yo ? abrirSubida() : pedirCuenta(abrirSubida))));
 $("#upload").addEventListener("close", () => envio?.abort());
 
 /** Un fotograma del video, o null si el navegador no puede reproducirlo (pasa con muchos MKV). */
@@ -341,6 +387,7 @@ subida.addEventListener("submit", async (event) => {
     if (imagen) await pedir("PUT", `videos/${id}/miniatura`, imagen).catch(() => {});
     $("#upload").close();
     $("#search").value = "";
+    actual = null;   // La lista se abre con el que se acaba de publicar.
     elegirFiltro("");
   } catch (error) {
     if (error.message === "sin_sesion") { yo = null; pintarCuenta(); }
@@ -352,98 +399,124 @@ subida.addEventListener("submit", async (event) => {
   }
 });
 
-// --- Detalle ---
-const detalle = $("#detail"), reproductor = $("#detail-video");
+// --- Escenario: el wallpaper elegido llena la página, como en la app ---
+const video = $("#stage-video"), cartel = $("#stage-poster");
 const MOTIVOS = { derechos: ["derechos", "copyright"], sexual: ["contenido sexual", "sexual content"], violencia: ["violencia u odio", "violence or hate"], otro: ["otro", "other"] };
-let abierto = null;
+let ilegible = false;   // El navegador no puede reproducir el elegido.
 
-function pintarDetalle() {
-  if (!abierto) return;
-  const fecha = new Date(abierto.creado).toLocaleDateString(Idioma.actual, { day: "numeric", month: "long", year: "numeric" });
-  $("#detail-title").textContent = abierto.nombre;
-  $("#detail-meta").textContent = `${abierto.autor}, ${fecha}. ${abierto.formato.toUpperCase()}, ${tamano(abierto.bytes)}`;
-  $("#detail-note").textContent = L("Tu navegador no puede reproducir este archivo. Descárgalo para usarlo en StardestLive.", "Your browser can't play this file. Download it to use it in StardestLive.");
-  $("#detail-delete").hidden = !abierto.puedeBorrar;
-  $("#detail-report").hidden = yo?.id === abierto.autor_id;
-  $("#detail-reports").hidden = $("#detail-dismiss").hidden = !abierto.denuncias;
-  if (abierto.denuncias) $("#detail-reports").textContent = `${L("Denuncias", "Reports")}: ${abierto.denuncias} (${abierto.motivos.map((m) => L(...MOTIVOS[m])).join(", ")})`;
+function sincronizar() {
+  const texto = Escenas.paused ? L("Reanudar el fondo", "Resume wallpaper") : L("Pausar el fondo", "Pause wallpaper");
+  const boton = $("#pause");
+  boton.toggleAttribute("data-paused", Escenas.paused);
+  boton.setAttribute("aria-label", texto);
+  boton.title = texto;
+  if (video.hidden) return;
+  if (Escenas.paused || document.hidden) video.pause();
+  else video.play().catch(() => {});
 }
-function abrirDetalle(video) {
-  abierto = video;
-  const url = `archivos/videos/${video.id}`;
-  $("#detail-photo").src = foto(video.autor_id);
-  $("#detail-download").href = `${url}?descargar`;
-  mostrarError(detalle);
-  $("#detail-report").disabled = false;
-  $("#detail-note").hidden = true;
-  reproductor.hidden = false;
-  if (video.miniatura) reproductor.poster = `archivos/miniaturas/${video.id}`;
-  else reproductor.removeAttribute("poster");
-  reproductor.src = url;
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) reproductor.play().catch(() => {});
-  pintarDetalle();
-  detalle.showModal();
+$("#pause").addEventListener("click", () => { Escenas.paused = !Escenas.paused; sincronizar(); });
+document.addEventListener("visibilitychange", sincronizar);
+
+function elegir(nuevo) {
+  const cambia = nuevo?.id !== actual?.id || !nuevo;
+  actual = nuevo;
+  if (cambia) {
+    ilegible = false;
+    mostrarError($("#now"));
+    $("#now-report").disabled = false;
+    $("#now-report").textContent = L("Denunciar", "Report");
+    cartel.hidden = !nuevo?.miniatura;
+    if (nuevo?.miniatura) cartel.src = `archivos/miniaturas/${nuevo.id}`;
+    video.hidden = !nuevo;
+    if (nuevo) video.src = `archivos/videos/${nuevo.id}`;
+    else { video.removeAttribute("src"); video.load(); }
+    sincronizar();
+  }
+  $$(".card").forEach((c, i) => c.setAttribute("aria-pressed", lista.videos[i]?.id === nuevo?.id));
+  pintarElegido();
 }
-reproductor.addEventListener("error", () => {
-  if (!reproductor.hasAttribute("src")) return;
-  reproductor.hidden = true;
-  $("#detail-note").hidden = false;
-});
-detalle.addEventListener("close", () => {
-  if (detalle.open) return;   // El aviso llega tarde: ya se ha abierto otro.
-  reproductor.removeAttribute("src");
-  reproductor.load();
-  abierto = null;
+video.addEventListener("error", () => {
+  if (!video.hasAttribute("src")) return;
+  video.hidden = true;
+  ilegible = true;
+  pintarElegido();
 });
 
-$("#detail-delete").addEventListener("click", () => { mostrarError($("#confirm")); $("#confirm").showModal(); });
+function pintarElegido() {
+  $("#now").hidden = false;
+  $("#now-actions").hidden = $(".author").hidden = !actual;
+  $("#now-first").hidden = Boolean(actual) || lista.estado === "error";
+  if (!actual) {
+    const fallo = lista.estado === "error";
+    $("#now-title").textContent = fallo ? L("La biblioteca no responde", "The library isn't responding") : L("Sube el primer wallpaper", "Upload the first wallpaper");
+    $("#now-note").textContent = fallo ? L("Recarga la página en unos minutos.", "Reload the page in a few minutes.")
+      : L("Aún no hay ninguno. Comparte un video MP4 o MKV y cualquiera podrá descargarlo.", "There are none yet. Share an MP4 or MKV video and anyone can download it.");
+    return;
+  }
+  const mio = yo?.id === actual.autor_id, denuncias = yo?.admin && actual.denuncias;
+  $("#now-title").textContent = actual.nombre;
+  $("#now-meta").textContent = `${actual.autor}, ${actual.formato.toUpperCase()}, ${tamano(actual.bytes)}`;
+  pintarAvatar($("#now-photo"), { id: actual.autor_id, usuario: actual.autor, foto: actual.autor_foto });
+  $("#now-note").textContent = [
+    ilegible && L("Tu navegador no puede reproducir este archivo. Descárgalo para usarlo en StardestLive.", "Your browser can't play this file. Download it to use it in StardestLive."),
+    denuncias && `${L("Denuncias", "Reports")}: ${denuncias} (${actual.motivos.map((m) => L(...MOTIVOS[m])).join(", ")})`,
+  ].filter(Boolean).join(" ");
+  $("#now-download").href = `archivos/videos/${actual.id}?descargar`;
+  $("#now-delete").hidden = !(mio || yo?.admin);
+  $("#now-report").hidden = mio;
+  $("#now-dismiss").hidden = !denuncias;
+}
+
+$("#now-delete").addEventListener("click", () => { mostrarError($("#confirm")); $("#confirm").showModal(); });
 $("#confirm-delete").addEventListener("click", async () => {
   try {
-    await pedir("DELETE", `videos/${abierto.id}`);
+    await pedir("DELETE", `videos/${actual.id}`);
     $("#confirm").close();
-    detalle.close();
-    cargar();
+    actual = null;
+    $("#search").value = "";
+    elegirFiltro("");
   } catch (error) { mostrarError($("#confirm"), error.message); }
 });
-$("#detail-dismiss").addEventListener("click", async () => {
+$("#now-dismiss").addEventListener("click", async () => {
   try {
-    await pedir("DELETE", `videos/${abierto.id}/denuncia`);
-    detalle.close();
+    await pedir("DELETE", `videos/${actual.id}/denuncia`);
+    actual = { ...actual, denuncias: 0, motivos: [] };
     cargar();
-  } catch (error) { mostrarError(detalle, error.message); }
+  } catch (error) { mostrarError($("#now"), error.message); }
 });
 
 const denuncia = $("#report-form");
 function abrirDenuncia() { denuncia.reset(); mostrarError(denuncia); $("#report").showModal(); }
-$("#detail-report").addEventListener("click", () => (yo ? abrirDenuncia() : pedirCuenta(abrirDenuncia)));
+$("#now-report").addEventListener("click", () => (yo ? abrirDenuncia() : pedirCuenta(abrirDenuncia)));
 denuncia.addEventListener("submit", async (event) => {
   event.preventDefault();
   try {
-    await pedir("POST", `videos/${abierto.id}/denuncia`, { motivo: denuncia.motivo.value });
+    await pedir("POST", `videos/${actual.id}/denuncia`, { motivo: denuncia.motivo.value });
     $("#report").close();
-    $("#detail-report").disabled = true;
-    $("#detail-report").textContent = L("Denuncia enviada", "Report sent");
+    $("#now-report").disabled = true;
+    $("#now-report").textContent = L("Denuncia enviada", "Report sent");
   } catch (error) { mostrarError(denuncia, error.message); }
 });
-detalle.addEventListener("close", () => { $("#detail-report").textContent = L("Denunciar", "Report"); });
 
 // --- Inicio ---
 addEventListener("idioma", () => {
   $$(".error").forEach((el) => { el.textContent = ""; });
   cambiarModo(modo);
   pintarArchivo();
+  pintarPerfil();
   pintarLista();
-  pintarDetalle();
+  if (lista.estado !== "cargando") pintarElegido();
+  sincronizar();
 });
 cambiarModo("entrar");
+sincronizar();
 (async () => {
   try {
     ({ yo, maximo } = await pedir("GET", "sesion"));
   } catch {
     lista.estado = "error";
-    return pintarLista();
+    return elegir(null);
   }
-  $("#upload-open").hidden = $("#filters").hidden = false;
   pintarCuenta();
   pintarArchivo();
   cargar();

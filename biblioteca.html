@@ -5,49 +5,72 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title data-en="Library: StardestLive">Biblioteca: StardestLive</title>
 <meta name="description" content="Wallpapers en video para StardestLive. Descárgalos o sube los tuyos en MP4 o MKV." data-en-content="Video wallpapers for StardestLive. Download them or upload your own in MP4 or MKV.">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="img/favicon.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="estilos.css">
 <link rel="stylesheet" href="biblioteca.css">
 <script src="idioma.js" defer></script>
+<script src="escenas.js" defer></script>
 <script src="biblioteca.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#contenido" data-en="Skip to content">Ir al contenido</a>
 
-<header class="toolbar glass">
+<div class="stage" data-bright aria-hidden="true">
+  <canvas id="stage-scene"></canvas>
+  <img id="stage-poster" alt="" hidden>
+  <video id="stage-video" muted loop playsinline hidden></video>
+</div>
+
+<header class="toolbar glass" data-over="media">
   <a class="brand" href="index.html"><img src="img/icono.png" alt="" width="32" height="32"><span>StardestLive</span></a>
   <nav aria-label="Secciones" data-en-aria-label="Sections">
     <a href="biblioteca.html" aria-current="page" data-en="Library">Biblioteca</a>
   </nav>
   <button class="icon-button" id="language" type="button" aria-label="Switch to English" data-en-aria-label="Cambiar a español" lang="en"><span data-en="ES">EN</span></button>
+  <button class="icon-button" id="pause" type="button">
+    <svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" rx="1"/><rect x="11.5" y="4" width="3.5" height="12" rx="1"/></svg>
+    <svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 4.6v10.8a.8.8 0 0 0 1.2.7l9-5.4a.8.8 0 0 0 0-1.4l-9-5.4a.8.8 0 0 0-1.2.7Z"/></svg>
+  </button>
   <button class="btn btn--tinted btn--small" id="sign-in" type="button" data-en="Sign in" hidden>Entrar</button>
-  <button class="icon-button" id="account" type="button" aria-label="Tu cuenta" data-en-aria-label="Your account" hidden><img id="account-photo" alt="" width="36" height="36"></button>
+  <button class="icon-button" id="account" type="button" aria-label="Tu cuenta" data-en-aria-label="Your account" hidden><span class="avatar" id="account-photo"></span></button>
 </header>
 
 <main id="contenido" class="library">
-  <div class="library-head">
-    <div>
-      <h1 data-en="Library">Biblioteca</h1>
-      <p data-en="Download a wallpaper and drag it onto the StardestLive window.">Descarga un wallpaper y arrástralo a la ventana de StardestLive.</p>
-    </div>
-    <button class="btn btn--prominent" id="upload-open" type="button" data-en="Upload wallpaper" hidden>Subir wallpaper</button>
-  </div>
-  <div class="filters" id="filters" hidden>
-    <input class="field" id="search" type="search" maxlength="80" placeholder="Buscar por nombre o usuario" data-en-placeholder="Search by name or user" aria-label="Buscar por nombre o usuario" data-en-aria-label="Search by name or user">
-    <div class="segmented" id="scope" role="group" aria-label="Mostrar" data-en-aria-label="Show" hidden>
-      <button type="button" data-scope="" aria-pressed="true" data-en="All">Todos</button>
-      <button type="button" data-scope="mios" aria-pressed="false" data-en="Mine">Míos</button>
-      <button type="button" data-scope="denunciados" aria-pressed="false" data-en="Reported" hidden>Denunciados</button>
-    </div>
-  </div>
-  <ul class="grid" id="grid"></ul>
-  <p class="empty" id="empty" role="status"></p>
-  <button class="btn btn--tinted more" id="more" type="button" data-en="Show more" hidden>Ver más</button>
-</main>
+  <h1 class="hidden-title" data-en="Wallpaper library">Biblioteca de wallpapers</h1>
 
-<footer>StardestLive 2.2.0</footer>
+  <section class="now" id="now" aria-labelledby="now-title" hidden>
+    <h2 id="now-title" tabindex="-1"></h2>
+    <p class="author"><span class="avatar" id="now-photo"></span><span id="now-meta"></span></p>
+    <p id="now-note" role="status"></p>
+    <p class="error" role="alert"></p>
+    <div class="actions" id="now-actions">
+      <a class="btn btn--prominent" id="now-download" download data-en="Download">Descargar</a>
+      <button class="btn btn--over" id="now-report" type="button" data-en="Report">Denunciar</button>
+      <button class="btn btn--over" id="now-dismiss" type="button" data-en="Dismiss reports" hidden>Descartar denuncias</button>
+      <button class="btn btn--over" id="now-delete" type="button" data-en="Delete" hidden>Borrar</button>
+    </div>
+    <div class="actions" id="now-first" hidden>
+      <button class="btn btn--prominent" type="button" data-upload data-en="Upload wallpaper">Subir wallpaper</button>
+    </div>
+  </section>
+
+  <section class="library-shelf glass" id="shelf" aria-label="Wallpapers" hidden>
+    <div class="filters">
+      <input class="field" id="search" type="search" maxlength="80" placeholder="Buscar por nombre o usuario" data-en-placeholder="Search by name or user" aria-label="Buscar por nombre o usuario" data-en-aria-label="Search by name or user">
+      <div class="segmented" id="scope" role="group" aria-label="Mostrar" data-en-aria-label="Show" hidden>
+        <button type="button" data-scope="" aria-pressed="true" data-en="All">Todos</button>
+        <button type="button" data-scope="mios" aria-pressed="false" data-en="Mine">Míos</button>
+        <button type="button" data-scope="denunciados" aria-pressed="false" data-en="Reported" hidden>Denunciados</button>
+      </div>
+      <button class="btn btn--tinted" type="button" data-upload data-en="Upload wallpaper">Subir wallpaper</button>
+    </div>
+    <ul class="grid" id="grid"></ul>
+    <p class="empty" id="empty" role="status"></p>
+    <button class="btn btn--tinted more" id="more" type="button" data-en="Show more" hidden>Ver más</button>
+  </section>
+</main>
 
 <dialog id="auth" aria-labelledby="auth-title">
   <form id="auth-form" novalidate>
@@ -57,7 +80,7 @@
       <button type="button" data-mode="registro" aria-pressed="false" data-en="Create account">Crear cuenta</button>
     </div>
     <div class="photo-row" data-only="registro">
-      <img id="photo-preview" alt="" width="72" height="72" hidden>
+      <img id="photo-preview" alt="" width="64" height="64" hidden>
       <label class="btn btn--tinted file-button"><span id="photo-label"></span><input type="file" id="photo" accept="image/*"></label>
     </div>
     <label><span data-en="Email">Correo</span><input class="field" name="correo" type="email" autocomplete="email" maxlength="254" required></label>
@@ -78,20 +101,6 @@
     <p class="error" role="alert"></p>
     <button class="btn btn--prominent" type="submit" data-en="Publish">Publicar</button>
   </form>
-</dialog>
-
-<dialog id="detail" class="wide" aria-labelledby="detail-title">
-  <div class="player"><video id="detail-video" controls muted loop playsinline></video><p id="detail-note" hidden></p></div>
-  <header><h2 id="detail-title"></h2><button class="close" type="button" data-close aria-label="Cerrar" data-en-aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
-  <p class="author"><img id="detail-photo" alt="" width="28" height="28"><span id="detail-meta"></span></p>
-  <p id="detail-reports" hidden></p>
-  <p class="error" role="alert"></p>
-  <div class="actions">
-    <a class="btn btn--prominent" id="detail-download" download data-en="Download">Descargar</a>
-    <button class="btn btn--tinted" id="detail-report" type="button" data-en="Report">Denunciar</button>
-    <button class="btn btn--tinted" id="detail-dismiss" type="button" data-en="Dismiss reports" hidden>Descartar denuncias</button>
-    <button class="btn btn--tinted danger" id="detail-delete" type="button" data-en="Delete" hidden>Borrar</button>
-  </div>
 </dialog>
 
 <dialog id="report" aria-labelledby="report-title">
@@ -122,6 +131,10 @@
 <dialog id="profile" aria-labelledby="profile-name">
   <form id="profile-form" novalidate>
     <header><h2 id="profile-name"></h2><button class="close" type="button" data-close aria-label="Cerrar" data-en-aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></button></header>
+    <div class="photo-row">
+      <span class="avatar avatar--large" id="profile-photo"></span>
+      <label class="btn btn--tinted file-button"><span id="profile-photo-label"></span><input type="file" id="new-photo" accept="image/*"></label>
+    </div>
     <p id="profile-email"></p>
     <button class="btn btn--tinted" id="sign-out" type="button" data-en="Sign out">Cerrar sesión</button>
     <details>

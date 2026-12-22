@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS usuarios (
   es_admin boolean NOT NULL DEFAULT false,
   creado timestamptz NOT NULL DEFAULT now()
 );
+-- Las cuentas anteriores a esta columna tienen todas foto.
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS foto boolean NOT NULL DEFAULT true;
 CREATE UNIQUE INDEX IF NOT EXISTS usuarios_correo ON usuarios (lower(correo));
 CREATE UNIQUE INDEX IF NOT EXISTS usuarios_usuario ON usuarios (lower(usuario));
 
