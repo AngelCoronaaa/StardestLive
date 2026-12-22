@@ -22,7 +22,7 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       MAX_MB_VIDEO: ${MAX_MB_VIDEO:-300}
       MAX_GB_USUARIO: ${MAX_GB_USUARIO:-2}
-      MAX_GB_TOTAL: ${MAX_GB_TOTAL:-20}
+      MAX_GB_TOTAL: ${MAX_GB_TOTAL:-150}
       DETRAS_DE_PROXY: ${DETRAS_DE_PROXY:-0}
     volumes: [archivos:/datos]
     ports: ["${PORT:-8080}:8080"]

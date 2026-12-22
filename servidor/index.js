@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdir, open, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -13,7 +13,7 @@ const DATOS = path.resolve(RAIZ, process.env.CARPETA_DATOS || "datos");
 const MB = 1024 ** 2, GB = 1024 ** 3;
 const MAX_VIDEO = Number(process.env.MAX_MB_VIDEO || 300) * MB;
 const MAX_USUARIO = Number(process.env.MAX_GB_USUARIO || 2) * GB;
-const MAX_TOTAL = Number(process.env.MAX_GB_TOTAL || 20) * GB;
+const MAX_TOTAL = Number(process.env.MAX_GB_TOTAL || 150) * GB;
 const PROXY = process.env.DETRAS_DE_PROXY === "1";
 const MAX_FOTO = 512 * 1024;
 const DIAS_SESION = 30, POR_PAGINA = 24;
@@ -223,6 +223,8 @@ async function subir(req, url) {
     if (Number(uso.mio) + bytes > MAX_USUARIO) throw new Fallo(413, "sin_espacio_usuario");
     if (Number(uso.total) + reservado > MAX_TOTAL) throw new Fallo(507, "sin_espacio");
 
+    // Se crea antes de recibir nada: si la subida falla enseguida, ya existe y se puede borrar.
+    const archivo = await open(temporal, "wx");
     let formato, inicio = Buffer.alloc(0), recibido = 0;
     await pipeline(req.iterator({ destroyOnReturn: false }), async function* (origen) {
       for await (const parte of origen) {
@@ -234,7 +236,7 @@ async function subir(req, url) {
           yield inicio;
         } else yield parte;
       }
-    }, createWriteStream(temporal));
+    }, archivo.createWriteStream());
     if (recibido !== bytes || !formato) throw new Fallo(400, "peticion");
     await rename(temporal, archivoVideo({ id, formato }));
     try {
@@ -297,7 +299,10 @@ const TIPOS = {
   ".png": "image/png", ".jpg": "image/jpeg", ".mp4": "video/mp4", ".mkv": "video/x-matroska", ".dmg": "application/x-apple-diskimage",
 };
 // Solo se sirve esto de la carpeta del proyecto: ni el código del servidor ni .env.
-const PAGINAS = new Set(["index.html", "biblioteca.html", "estilos.css", "biblioteca.css", "idioma.js", "escenas.js", "web.js", "biblioteca.js"]);
+const RUTAS = { "/": "index.html", "/biblioteca": "biblioteca.html", "/library": "biblioteca.html" };
+const ANTIGUAS = { "/index.html": "/", "/biblioteca.html": "/biblioteca", "/biblioteca/": "/biblioteca", "/library/": "/library" };
+const APP = "StardestLive-2.3.0.dmg";
+const PUBLICOS = new Set(["estilos.css", "biblioteca.css", "idioma.js", "escenas.js", "web.js", "biblioteca.js"]);
 
 async function enviar(req, res, archivo, cabeceras = {}) {
   const info = await stat(archivo).catch(() => null);
@@ -341,8 +346,13 @@ async function archivos(req, res, url) {
   }
   if ((m = url.pathname.match(`^/archivos/miniaturas/${UUID}$`))) return enviar(req, res, archivoMiniatura(m[1]), larga);
   if ((m = url.pathname.match(`^/archivos/fotos/${UUID}$`))) return enviar(req, res, archivoFoto(m[1]));
-  const nombre = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-  if (PAGINAS.has(nombre) || /^(img|descargas)\/[\w-][\w.-]*$/.test(nombre)) return enviar(req, res, path.join(RAIZ, nombre));
+  if (Object.hasOwn(ANTIGUAS, url.pathname)) return res.writeHead(301, { Location: ANTIGUAS[url.pathname] + url.search }).end();
+  if (Object.hasOwn(RUTAS, url.pathname)) return enviar(req, res, path.join(RAIZ, RUTAS[url.pathname]));
+  if (["/descargar", "/download"].includes(url.pathname)) {
+    return enviar(req, res, path.join(RAIZ, "descargas", APP), { "Content-Disposition": `attachment; filename="${APP}"` });
+  }
+  const nombre = url.pathname.slice(1);
+  if (PUBLICOS.has(nombre) || /^(img|descargas)\/[\w-][\w.-]*$/.test(nombre)) return enviar(req, res, path.join(RAIZ, nombre));
   throw new Fallo(404, "no_existe");
 }
 

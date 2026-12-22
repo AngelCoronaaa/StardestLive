@@ -2,7 +2,7 @@
 
 Portada con la descarga de la app y una biblioteca donde los usuarios suben wallpapers en MP4 o MKV. En español e inglés.
 
-La portada funciona en cualquier hosting de archivos. La biblioteca necesita el servidor de `servidor/` y PostgreSQL. Los videos, las miniaturas y las fotos se guardan como archivos; PostgreSQL guarda las cuentas, las sesiones, los datos de cada video y las denuncias.
+La web necesita el servidor de `servidor/`, que resuelve las direcciones sin extensión (`/biblioteca`, `/library`, `/descargar`, `/download`), y PostgreSQL para la biblioteca. Al cambiar de versión de la app, actualiza `APP` en `servidor/index.js`. Los videos, las miniaturas y las fotos se guardan como archivos; PostgreSQL guarda las cuentas, las sesiones, los datos de cada video y las denuncias.
 
 ## Arrancar con Docker
 
