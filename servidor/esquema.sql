@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS videos (
 );
 ALTER TABLE videos ADD COLUMN IF NOT EXISTS previa boolean NOT NULL DEFAULT false;
 ALTER TABLE videos ADD COLUMN IF NOT EXISTS previa_intentos smallint NOT NULL DEFAULT 0;
+-- El archivo no está en el disco. Se comprueba en cada arranque.
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS falta boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS videos_creado ON videos (creado DESC, id);
 CREATE INDEX IF NOT EXISTS videos_usuario ON videos (usuario_id);
 

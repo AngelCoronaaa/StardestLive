@@ -21,7 +21,7 @@ Necesitas Node 22.9 o posterior y una base de datos PostgreSQL vacía.
 
 - Usa HTTPS. Fuera de `localhost`, la sesión no funciona sin él.
 - Si hay un proxy delante, pon `DETRAS_DE_PROXY=1`, haz que conserve la cabecera `Host` y que admita peticiones de 10 MB (los videos se suben por partes).
-- `CARPETA_DATOS` tiene que estar en un disco permanente. Haz copia de esa carpeta y de la base de datos.
+- `CARPETA_DATOS` tiene que estar en un disco permanente. Con el `Dockerfile` es `/datos`: monta ahí un volumen persistente **antes de publicar**, o cada despliegue borrará los wallpapers y las fotos. `docker-compose.yml` ya lo hace. Haz copia de esa carpeta y de la base de datos.
 - El servidor crea con ffmpeg una vista previa de cada video, de hasta 45 MB, que no cuenta en `MAX_GB_TOTAL`.
 - Ejecuta una sola copia del servidor: las subidas a medias se guardan en su memoria.
 

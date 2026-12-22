@@ -485,7 +485,8 @@ function ponerVideo() {
   if (actual?.miniatura) cartel.src = `archivos/miniaturas/${actual.id}`;
   video.hidden = !actual;
   // La vista previa pesa menos y la entiende cualquier navegador; la descarga siempre es el original.
-  if (actual) video.src = `archivos/${actual.previa ? "previas" : "videos"}/${actual.id}`;
+  if (actual?.falta) { video.hidden = true; video.removeAttribute("src"); video.load(); }
+  else if (actual) video.src = `archivos/${actual.previa ? "previas" : "videos"}/${actual.id}`;
   else { video.removeAttribute("src"); video.load(); }
   sincronizar();
 }
@@ -525,10 +526,12 @@ function pintarElegido() {
   $("#now-meta").textContent = `${actual.autor}, ${actual.formato.toUpperCase()}, ${tamano(actual.bytes)}`;
   pintarAvatar($("#now-photo"), { id: actual.autor_id, usuario: actual.autor, foto: actual.autor_foto });
   $("#now-note").textContent = [
+    actual.falta && L("El archivo ya no está en el servidor y solo tú ves este wallpaper. Súbelo otra vez con el mismo nombre para recuperarlo.", "The file is no longer on the server, and only you can see this wallpaper. Upload it again with the same name to restore it."),
     ilegible && actual.preparando && L("Preparando la vista previa. Aparecerá aquí en unos minutos.", "Preparing the preview. It will appear here in a few minutes."),
     ilegible && !actual.preparando && L("Tu navegador no puede reproducir este archivo. Descárgalo para usarlo en StardestLive.", "Your browser can't play this file. Download it to use it in StardestLive."),
     denuncias && `${L("Denuncias", "Reports")}: ${denuncias} (${actual.motivos.map((m) => L(...MOTIVOS[m])).join(", ")})`,
   ].filter(Boolean).join(" ");
+  $("#now-download").hidden = actual.falta;
   $("#now-download").href = `archivos/videos/${actual.id}?descargar`;
   $("#now-delete").hidden = !(mio || yo?.admin);
   $("#now-report").hidden = mio;

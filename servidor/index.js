@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { createReadStream, existsSync } from "node:fs";
 import { mkdir, open, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -187,12 +187,13 @@ async function listar(req, url) {
   const pagina = Math.min(Math.max(Math.trunc(Number(url.searchParams.get("pagina"))) || 0, 0), 10_000);
   const buscar = (url.searchParams.get("buscar") ?? "").slice(0, 80).replaceAll("\0", "").replace(/[\\%_]/g, "\\$&");
   const filas = await consulta(`
-    SELECT v.id, v.nombre, v.formato, v.bytes, v.miniatura, v.previa, NOT v.previa AND v.previa_intentos < $6 AS preparando, v.creado, u.id AS autor_id, u.usuario AS autor, u.foto AS autor_foto,
+    SELECT v.id, v.nombre, v.formato, v.bytes, v.miniatura, v.previa, v.falta, NOT v.previa AND NOT v.falta AND v.previa_intentos < $6 AS preparando, v.creado, u.id AS autor_id, u.usuario AS autor, u.foto AS autor_foto,
            (SELECT count(*)::int FROM denuncias d WHERE d.video_id = v.id) AS denuncias,
            (SELECT array_agg(DISTINCT d.motivo) FROM denuncias d WHERE d.video_id = v.id) AS motivos
     FROM videos v JOIN usuarios u ON u.id = v.usuario_id
     WHERE ($1 = '' OR v.nombre ILIKE '%' || $1 || '%' OR u.usuario ILIKE '%' || $1 || '%')
       AND ($2::uuid IS NULL OR v.usuario_id = $2)
+      AND (NOT v.falta OR v.usuario_id = $2)
       AND (NOT $3 OR EXISTS (SELECT 1 FROM denuncias d WHERE d.video_id = v.id))
     ORDER BY v.creado DESC, v.id LIMIT $4 OFFSET $5`,
     [buscar, filtro === "mios" ? yo.id : null, filtro === "denunciados", POR_PAGINA + 1, pagina * POR_PAGINA, hayFFmpeg ? INTENTOS : 0]);
@@ -226,7 +227,7 @@ async function empezarSubida(req) {
   limitar(`subir ${yo.id}`, 60, 60);
   // Una a la vez por persona: la anterior suele ser de una página que ya se cerró.
   for (const [id, s] of subidas) if (s.usuario === yo.id) await cancelarSubida(id);
-  const [uso] = await consulta("SELECT coalesce(sum(bytes), 0) AS total, coalesce(sum(bytes) FILTER (WHERE usuario_id = $1), 0) AS mio FROM videos", [yo.id]);
+  const [uso] = await consulta("SELECT coalesce(sum(bytes), 0) AS total, coalesce(sum(bytes) FILTER (WHERE usuario_id = $1), 0) AS mio FROM videos WHERE NOT falta", [yo.id]);
   const reservado = [...subidas.values()].reduce((suma, s) => suma + s.bytes, 0);
   if (Number(uso.mio) + bytes > MAX_USUARIO) throw new Fallo(413, "sin_espacio_usuario");
   if (Number(uso.total) + reservado + bytes > MAX_TOTAL) throw new Fallo(507, "sin_espacio");
@@ -288,6 +289,8 @@ async function terminarSubida(req, id) {
     await quitarArchivos(video);
     throw error;
   }
+  // Volver a subir un wallpaper cuyo archivo se perdió sustituye al antiguo.
+  await consulta("DELETE FROM videos WHERE usuario_id = $1 AND falta AND lower(nombre) = lower($2)", [subida.usuario, subida.nombre]);
   // Da tiempo a que llegue la miniatura del navegador antes de crear otra.
   setTimeout(() => prepararPrevias(RUTAS_ARCHIVOS), 3000).unref();
   return { id };
@@ -300,6 +303,21 @@ async function buscarVideo(id) {
 }
 const quitarArchivos = (v) => Promise.all([archivoVideo(v), archivoMiniatura(v.id), archivoPrevia(v.id)].map((a) => rm(a, { force: true })));
 const RUTAS_ARCHIVOS = { video: archivoVideo, miniatura: archivoMiniatura, previa: archivoPrevia, quitar: quitarArchivos };
+
+/** Compara la base de datos con el disco, para no ofrecer videos que ya no están. Si vuelven, se publican otra vez. */
+async function revisarArchivos() {
+  if (process.platform === "linux" && existsSync("/.dockerenv") && (await stat(DATOS)).dev === (await stat("/")).dev) {
+    console.warn(`ATENCIÓN: ${DATOS} no está en un volumen. Los wallpapers se borrarán en el próximo despliegue.`);
+  }
+  let faltan = 0;
+  for (const v of await consulta("SELECT id, formato, miniatura, previa, falta FROM videos")) {
+    const falta = !existsSync(archivoVideo(v)), miniatura = existsSync(archivoMiniatura(v.id)), previa = existsSync(archivoPrevia(v.id));
+    faltan += falta;
+    if (falta === v.falta && miniatura === v.miniatura && previa === v.previa) continue;
+    await consulta("UPDATE videos SET falta = $2, miniatura = $3, previa = $4, previa_intentos = 0 WHERE id = $1", [v.id, falta, miniatura, previa]);
+  }
+  if (faltan) console.warn(`Faltan los archivos de ${faltan} wallpapers en ${DATOS}. No se muestran en la biblioteca.`);
+}
 
 async function ponerMiniatura(req, id) {
   const yo = await exigirSesion(req);
@@ -342,7 +360,7 @@ const TIPOS = {
 // Solo se sirve esto de la carpeta del proyecto: ni el código del servidor ni .env.
 const RUTAS = { "/": "index.html", "/biblioteca": "biblioteca.html", "/library": "biblioteca.html" };
 const ANTIGUAS = { "/index.html": "/", "/biblioteca.html": "/biblioteca", "/biblioteca/": "/biblioteca", "/library/": "/library" };
-const APP = "StardestLive-2.3.0.dmg";
+const APP = "StardestLive-2.4.0.dmg";
 const PUBLICOS = new Set(["estilos.css", "biblioteca.css", "idioma.js", "escenas.js", "web.js", "biblioteca.js"]);
 
 async function enviar(req, res, archivo, cabeceras = {}) {
@@ -462,6 +480,7 @@ for (const nombre of ["videos", "miniaturas", "previas", "fotos", "temporal"]) a
 // Restos de subidas que se cortaron al apagar el servidor.
 for (const resto of await readdir(carpeta("temporal"))) await rm(path.join(carpeta("temporal"), resto), { force: true });
 await prepararBase();
+await revisarArchivos();
 if (!hayFFmpeg) console.warn("No se encuentra ffmpeg: no se crearán vistas previas.");
 prepararPrevias(RUTAS_ARCHIVOS);   // También las de los videos subidos antes de que existieran.
 const puerto = Number(process.env.PORT || 8080);

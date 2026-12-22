@@ -61,7 +61,7 @@ export async function prepararPrevias(rutas) {
       // El intento se apunta antes de empezar, para no repetir sin fin un video que tumbe el servidor.
       const [video] = await consulta(`
         UPDATE videos SET previa_intentos = previa_intentos + 1
-        WHERE id = (SELECT id FROM videos WHERE NOT previa AND previa_intentos < $1 ORDER BY previa_intentos, creado DESC LIMIT 1)
+        WHERE id = (SELECT id FROM videos WHERE NOT previa AND NOT falta AND previa_intentos < $1 ORDER BY previa_intentos, creado DESC LIMIT 1)
         RETURNING id, formato, miniatura, nombre`, [INTENTOS]);
       if (!video) break;
       try { await crear(video, rutas); } catch (error) {
