@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS videos (
   miniatura boolean NOT NULL DEFAULT false,
   creado timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS previa boolean NOT NULL DEFAULT false;
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS previa_intentos smallint NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS videos_creado ON videos (creado DESC, id);
 CREATE INDEX IF NOT EXISTS videos_usuario ON videos (usuario_id);
 

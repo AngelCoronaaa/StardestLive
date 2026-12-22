@@ -18,7 +18,8 @@ const ERRORES = {
   formato: ["Este archivo no es un MP4 ni un MKV.", "This file isn't an MP4 or MKV."],
   archivo_grande: ["El archivo es demasiado grande.", "The file is too large."],
   derechos: ["Confirma que puedes compartir este video.", "Confirm that you can share this video."],
-  subida_en_curso: ["Ya tienes una subida en marcha. Espera a que termine.", "You already have an upload in progress. Wait for it to finish."],
+  subida_perdida: ["La subida se interrumpió. Vuelve a publicarlo.", "The upload was interrupted. Publish it again."],
+  parte: ["La subida se interrumpió. Vuelve a publicarlo.", "The upload was interrupted. Publish it again."],
   sin_espacio_usuario: ["No te queda espacio. Borra algún wallpaper tuyo.", "You're out of space. Delete one of your wallpapers."],
   sin_espacio: ["La biblioteca está llena y no admite más videos por ahora.", "The library is full and can't take more videos for now."],
   no_existe: ["Este wallpaper ya no está en la biblioteca.", "This wallpaper is no longer in the library."],
@@ -85,10 +86,27 @@ async function cargar(mas = false) {
     lista.estado = "error";
   }
   const nuevo = actual && lista.videos.find((v) => v.id === actual.id);
-  if (nuevo) actual = nuevo;
+  if (nuevo) {
+    const llegoPrevia = ilegible && nuevo.previa && !actual.previa;
+    actual = nuevo;
+    if (llegoPrevia) ponerVideo();
+  }
   if (actual) pintarElegido();
   else elegir(lista.videos[0] ?? null);
   pintarLista();
+}
+
+// Mientras falte una vista previa que se echa de menos, vuelve a preguntar de vez en cuando.
+let vigilancia;
+function vigilarPrevias() {
+  clearTimeout(vigilancia);
+  const falta = lista.pagina === 0 && lista.videos.some((v) => v.preparando && (!v.miniatura || (ilegible && v.id === actual?.id)));
+  if (!falta) return;
+  vigilancia = setTimeout(() => {
+    // Repintar la lista quitaría el foco a quien la recorre con el teclado.
+    if (document.hidden || $("#grid").contains(document.activeElement)) vigilarPrevias();
+    else cargar();
+  }, 10_000);
 }
 
 function tarjeta(video) {
@@ -120,6 +138,7 @@ function tarjeta(video) {
 function pintarLista() {
   $("#grid").replaceChildren(...lista.videos.map(tarjeta));
   $("#more").hidden = !lista.hayMas;
+  vigilarPrevias();
   let texto = "";
   if (lista.estado === "error") texto = mensaje("red");
   else if (lista.estado === "listo" && !lista.videos.length) {
@@ -320,7 +339,7 @@ function abrirSubida() {
   $("#upload").showModal();
 }
 $$("[data-upload]").forEach((b) => b.addEventListener("click", () => (yo ? abrirSubida() : pedirCuenta(abrirSubida))));
-$("#upload").addEventListener("close", () => envio?.abort());
+$("#upload").addEventListener("close", cancelarEnvio);
 
 /** Un fotograma del video, o null si el navegador no puede reproducirlo (pasa con muchos MKV). */
 async function miniatura(origen) {
@@ -355,18 +374,59 @@ async function miniatura(origen) {
   }
 }
 
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+const REPETIBLES = ["red", "servidor", "parte"];
+
 // fetch no informa del progreso de una subida; XMLHttpRequest sí.
-function enviarVideo(nombre) {
+function enviarParte(id, desde, trozo, alAvanzar) {
   return new Promise((bien, mal) => {
-    envio = new XMLHttpRequest();
-    envio.open("POST", `api/videos?${new URLSearchParams({ nombre })}`);
-    envio.responseType = "json";
-    envio.upload.onprogress = (e) => { $("#progress").value = e.loaded / e.total; };
-    envio.onload = () => (envio.status === 200 ? bien(envio.response) : mal(new Error(envio.response?.error ?? "servidor")));
-    envio.onerror = () => mal(new Error("red"));
-    envio.onabort = () => mal(new Error("cancelado"));
-    envio.send(archivo);
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", `api/subidas/${id}?desde=${desde}`);
+    xhr.responseType = "json";
+    xhr.upload.onprogress = (e) => alAvanzar(desde + e.loaded);
+    xhr.onload = () => (xhr.status === 200 ? bien(xhr.response.recibido) : mal(new Error(xhr.response?.error ?? "servidor")));
+    xhr.onerror = () => mal(new Error("red"));
+    xhr.onabort = () => mal(new Error("cancelado"));
+    envio.xhr = xhr;
+    xhr.send(trozo);
   });
+}
+/** Sube el archivo por partes. Si una falla, espera y sigue desde donde se quedó. */
+async function enviarVideo(nombre) {
+  const este = envio;
+  const { id, parte } = await pedir("POST", "subidas", { nombre, bytes: archivo.size });
+  este.id = id;
+  let recibido = 0, fallos = 0;
+  const avanzar = (bytes) => {
+    const parcial = Math.min(bytes / archivo.size, 1);
+    $("#progress").value = parcial;
+    const porcentaje = Math.floor(parcial * 100);
+    subida.querySelector("[type=submit]").textContent = L(`Subiendo ${porcentaje} %`, `Uploading ${porcentaje}%`);
+  };
+  while (recibido < archivo.size) {
+    if (este.cancelada) throw new Error("cancelado");
+    try {
+      recibido = await enviarParte(id, recibido, archivo.slice(recibido, recibido + parte), avanzar);
+      fallos = 0;
+    } catch (error) {
+      if (!REPETIBLES.includes(error.message) || ++fallos > 5) throw error;
+      await pausa(1000 * 2 ** (fallos - 1));
+      recibido = await pedir("GET", `subidas/${id}`).then((r) => r.recibido, (e) => {
+        if (REPETIBLES.includes(e.message)) return recibido;
+        throw e;
+      });
+    }
+  }
+  if (este.cancelada) throw new Error("cancelado");
+  await pedir("POST", `subidas/${id}/fin`);
+  este.id = null;
+  return { id };
+}
+function cancelarEnvio() {
+  if (!envio || envio.cancelada) return;
+  envio.cancelada = true;
+  envio.xhr?.abort();
+  if (envio.id) pedir("DELETE", `subidas/${envio.id}`).catch(() => {});
 }
 subida.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -376,15 +436,16 @@ subida.addEventListener("submit", async (event) => {
   mostrarError(subida, fallo);
   if (fallo) return;
   boton.disabled = true;
+  envio = {};
   $("#progress").value = 0;
   $("#progress").hidden = false;
   try {
     const imagen = await miniatura(archivo);
     if (!$("#upload").open) return;
     const { id } = await enviarVideo(nombre);
-    envio = null;
     // Sin miniatura el wallpaper se publica igual.
     if (imagen) await pedir("PUT", `videos/${id}/miniatura`, imagen).catch(() => {});
+    envio = null;
     $("#upload").close();
     $("#search").value = "";
     actual = null;   // La lista se abre con el que se acaba de publicar.
@@ -394,6 +455,7 @@ subida.addEventListener("submit", async (event) => {
     if (error.message !== "cancelado") mostrarError(subida, error.message);
   } finally {
     envio = null;
+    boton.textContent = L("Publicar", "Publish");
     boton.disabled = false;
     $("#progress").hidden = true;
   }
@@ -417,20 +479,24 @@ function sincronizar() {
 $("#pause").addEventListener("click", () => { Escenas.paused = !Escenas.paused; sincronizar(); });
 document.addEventListener("visibilitychange", sincronizar);
 
+function ponerVideo() {
+  ilegible = false;
+  cartel.hidden = !actual?.miniatura;
+  if (actual?.miniatura) cartel.src = `archivos/miniaturas/${actual.id}`;
+  video.hidden = !actual;
+  // La vista previa pesa menos y la entiende cualquier navegador; la descarga siempre es el original.
+  if (actual) video.src = `archivos/${actual.previa ? "previas" : "videos"}/${actual.id}`;
+  else { video.removeAttribute("src"); video.load(); }
+  sincronizar();
+}
 function elegir(nuevo) {
   const cambia = nuevo?.id !== actual?.id || !nuevo;
   actual = nuevo;
   if (cambia) {
-    ilegible = false;
     mostrarError($("#now"));
     $("#now-report").disabled = false;
     $("#now-report").textContent = L("Denunciar", "Report");
-    cartel.hidden = !nuevo?.miniatura;
-    if (nuevo?.miniatura) cartel.src = `archivos/miniaturas/${nuevo.id}`;
-    video.hidden = !nuevo;
-    if (nuevo) video.src = `archivos/videos/${nuevo.id}`;
-    else { video.removeAttribute("src"); video.load(); }
-    sincronizar();
+    ponerVideo();
   }
   $$(".card").forEach((c, i) => c.setAttribute("aria-pressed", lista.videos[i]?.id === nuevo?.id));
   pintarElegido();
@@ -440,6 +506,7 @@ video.addEventListener("error", () => {
   video.hidden = true;
   ilegible = true;
   pintarElegido();
+  vigilarPrevias();
 });
 
 function pintarElegido() {
@@ -458,7 +525,8 @@ function pintarElegido() {
   $("#now-meta").textContent = `${actual.autor}, ${actual.formato.toUpperCase()}, ${tamano(actual.bytes)}`;
   pintarAvatar($("#now-photo"), { id: actual.autor_id, usuario: actual.autor, foto: actual.autor_foto });
   $("#now-note").textContent = [
-    ilegible && L("Tu navegador no puede reproducir este archivo. Descárgalo para usarlo en StardestLive.", "Your browser can't play this file. Download it to use it in StardestLive."),
+    ilegible && actual.preparando && L("Preparando la vista previa. Aparecerá aquí en unos minutos.", "Preparing the preview. It will appear here in a few minutes."),
+    ilegible && !actual.preparando && L("Tu navegador no puede reproducir este archivo. Descárgalo para usarlo en StardestLive.", "Your browser can't play this file. Download it to use it in StardestLive."),
     denuncias && `${L("Denuncias", "Reports")}: ${denuncias} (${actual.motivos.map((m) => L(...MOTIVOS[m])).join(", ")})`,
   ].filter(Boolean).join(" ");
   $("#now-download").href = `archivos/videos/${actual.id}?descargar`;
